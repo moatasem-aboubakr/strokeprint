@@ -1,0 +1,212 @@
+{
+ "base": "http://127.0.0.1:8767",
+ "rss_mb_idle": 720.625,
+ "latency_first_reference_s": 0.3210330840011011,
+ "first_reference_reply": {
+  "ok": true,
+  "problem": null,
+  "message": ""
+ },
+ "latency_reference_warm": {
+  "ref1.jpg": {
+   "bytes": 1320344,
+   "median_s": 0.26025883400143357,
+   "max_s": 0.316954583999177,
+   "ok": true,
+   "problem": null
+  },
+  "ref1.heic": {
+   "bytes": 7300459,
+   "median_s": 0.8991513750006561,
+   "max_s": 0.9324616250014515,
+   "ok": true,
+   "problem": null
+  },
+  "ref1_48mp.jpg": {
+   "bytes": 5154647,
+   "median_s": 0.35606874999939464,
+   "max_s": 0.4379240829948685,
+   "ok": true,
+   "problem": null
+  }
+ },
+ "rss_mb_after_latency": 1538.265625,
+ "enrol_reply": {
+  "ok": true,
+  "ready": true,
+  "message": "The references are good.",
+  "retake": []
+ },
+ "check_replies": {
+  "query_same_hand.jpg": {
+   "status": 200,
+   "seconds": 0.25504229200305417,
+   "ok": true,
+   "verdict": "same",
+   "message": "Same signature"
+  },
+  "query_other_hand.jpg": {
+   "status": 200,
+   "seconds": 0.2687537079982576,
+   "ok": true,
+   "verdict": "different",
+   "message": "Different signature"
+  },
+  "query_other_name.jpg": {
+   "status": 200,
+   "seconds": 0.26013720800256124,
+   "ok": true,
+   "verdict": "not_sure",
+   "message": "Not sure. Sign again and take a new photo."
+  }
+ },
+ "check_blank.jpg": {
+  "ok": false,
+  "message": null
+ },
+ "check_cut_off.jpg": {
+  "ok": false,
+  "message": null
+ },
+ "cross_device_reference_read": {
+  "status": 409,
+  "victim_crops_returned": 0,
+  "reply_keys": [
+   "expired",
+   "message",
+   "ok"
+  ]
+ },
+ "cross_site_reference_replace": {
+  "status": 409,
+  "accepted": false,
+  "access_control_allow_origin": null
+ },
+ "docs_endpoints": {
+  "/docs": 404,
+  "/redoc": 404,
+  "/openapi.json": 404
+ },
+ "page_headers": {
+  "content-security-policy": "default-src 'none'; script-src 'sha256-hxryBt9JhitVtyH0PMVwpsXXaAQKYq6hvADz4wsctfE='; style-src 'sha256-o7zeGRF5AEIiDBC/tOmRbRoQYXjTbPsoyCv5+bnebmA='; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": null,
+  "referrer-policy": "no-referrer",
+  "cache-control": null
+ },
+ "unknown_slot": {
+  "/api/reference/0": 404,
+  "/api/reference/4": 404,
+  "/api/reference/abc": 404
+ },
+ "wrong_method": 405,
+ "extreme_images": {
+  "png_1x5000": {
+   "status": 200,
+   "json": true,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper."
+  },
+  "png_5000x1": {
+   "status": 200,
+   "json": true,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper."
+  },
+  "png_9000x1": {
+   "status": 200,
+   "json": true,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper."
+  },
+  "empty_body": {
+   "status": 200,
+   "json": true,
+   "problem": "Reference 1 is not a photo I can read. Take it again."
+  },
+  "truncated_jpeg": {
+   "status": 200,
+   "json": true,
+   "problem": "Reference 1 is not a photo I can read. Take it again."
+  }
+ },
+ "decompression_bombs": {
+  "png_12000x12000": {
+   "file_bytes": 168647,
+   "pixels": 144000000,
+   "status": 200,
+   "seconds": 0.05761954199988395,
+   "problem": "Reference 1 is too large. Take it again at a lower resolution.",
+   "rss_mb_before": 1558.890625,
+   "rss_mb_peak": 1558.890625
+  },
+  "png_14000x14000": {
+   "file_bytes": 223079,
+   "pixels": 196000000,
+   "status": 200,
+   "seconds": 0.056414915998175275,
+   "problem": "Reference 1 is too large. Take it again at a lower resolution.",
+   "rss_mb_before": 1558.890625,
+   "rss_mb_peak": 1558.890625
+  }
+ },
+ "crafted_inputs": {
+  "bars_2000x2000_t120.png": {
+   "bytes": 15342,
+   "status": 200,
+   "seconds": 0.317834583001968,
+   "problem": "Reference 1 shows the edge of the paper. Move closer so that only paper shows around the signature."
+  },
+  "j2k_4032x3024_cb4.jp2": {
+   "bytes": 28480,
+   "status": 200,
+   "seconds": 0.0010814580018632114,
+   "problem": "Reference 1 is not a photo I can read. Take it again."
+  },
+  "jpeg_jfif_dpi_exif_orientation6_bad_offset.jpg": {
+   "bytes": 723,
+   "status": 200,
+   "seconds": 0.016425583002273925,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper."
+  },
+  "scan_4032x3024_10000.jpg": {
+   "bytes": 307968,
+   "status": 200,
+   "seconds": 0.0012580000038724393,
+   "problem": "Reference 1 is not a photo I can read. Take it again."
+  },
+  "tiff_4032x3024_tiles16.tif": {
+   "bytes": 55184,
+   "status": 200,
+   "seconds": 0.0008287499949801713,
+   "problem": "Reference 1 is not a photo I can read. Take it again."
+  }
+ },
+ "oversized_body_256mb": {
+  "status": 200,
+  "seconds": 0.054399583001213614,
+  "reply": {
+   "ok": false,
+   "slot": 1,
+   "problem": "Reference 1 is too large. Take it again at a lower resolution.",
+   "crop": null,
+   "slots": [
+    null,
+    null,
+    null
+   ],
+   "ready": false,
+   "message": "",
+   "retake": [],
+   "kind": ""
+  },
+  "rss_mb_before": 1607.78125,
+  "rss_mb_peak": 1607.78125
+ },
+ "page_load_during_48mp_upload_s": 0.002100540994433686,
+ "upload_48mp_s": 0.3720966250039055,
+ "upload_racing_start_over": {
+  "reset_status": 200,
+  "late_upload_status": "HTTP/1.1 409 Conflict",
+  "late_upload_ok": false,
+  "slot1_filled_after_start_over": false
+ },
+ "rss_mb_end": 1425.34375
+}

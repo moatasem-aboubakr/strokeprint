@@ -1,0 +1,53 @@
+{
+  "torch": "2.15.0",
+  "torchvision": "0.29.2",
+  "python": "3.12.13",
+  "machine": "arm64",
+  "mps_available": true,
+  "runs": [
+    {
+      "backbone": "resnet18",
+      "canvas": [
+        224,
+        448
+      ],
+      "batch": 32,
+      "device": "mps",
+      "seconds_per_step": 0.356,
+      "images_per_second": 89.9
+    },
+    {
+      "backbone": "resnet18",
+      "canvas": [
+        160,
+        320
+      ],
+      "batch": 32,
+      "device": "mps",
+      "seconds_per_step": 0.1835,
+      "images_per_second": 174.4
+    },
+    {
+      "backbone": "resnet34",
+      "canvas": [
+        224,
+        448
+      ],
+      "batch": 32,
+      "device": "mps",
+      "seconds_per_step": 0.5949,
+      "images_per_second": 53.8
+    },
+    {
+      "backbone": "resnet34",
+      "canvas": [
+        160,
+        320
+      ],
+      "batch": 32,
+      "device": "mps",
+      "seconds_per_step": 0.3069,
+      "images_per_second": 104.3
+    }
+  ]
+}

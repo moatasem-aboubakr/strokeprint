@@ -1,0 +1,685 @@
+{
+ "split": "test",
+ "source": "weights/model.pth",
+ "report": {
+  "rule": "mean",
+  "beta": 0.5,
+  "operating_points": {
+   "0.001": {
+    "t_accept": 0.47276243567466736,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.1915190084728372,
+    "genuine_outcomes": {
+     "same": 0.1915190084728372,
+     "not_sure": 0.7791219242876779,
+     "different": 0.029359067239484823
+    },
+    "skilled_acceptance": 0.0014421114236264246,
+    "skilled_outcomes": {
+     "same": 0.0014421114236264246,
+     "not_sure": 0.4117500009992793,
+     "different": 0.5868078875770945
+    },
+    "random_acceptance": 0.0,
+    "random_outcomes": {
+     "same": 0.0,
+     "not_sure": 0.028860186907399686,
+     "different": 0.9711398130926003
+    },
+    "skilled_images_accepted": 14,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.007904255496725514
+   },
+   "0.005": {
+    "t_accept": 0.45315250754356384,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.36191288835338853,
+    "genuine_outcomes": {
+     "same": 0.36191288835338853,
+     "not_sure": 0.6087280444071267,
+     "different": 0.029359067239484823
+    },
+    "skilled_acceptance": 0.006702584091564176,
+    "skilled_outcomes": {
+     "same": 0.006702584091564176,
+     "not_sure": 0.4064895283313415,
+     "different": 0.5868078875770945
+    },
+    "random_acceptance": 0.0,
+    "random_outcomes": {
+     "same": 0.0,
+     "not_sure": 0.028860186907399686,
+     "different": 0.9711398130926003
+    },
+    "skilled_images_accepted": 47,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.021625649944081393
+   },
+   "0.01": {
+    "t_accept": 0.44329705834388733,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.44300661077934256,
+    "genuine_outcomes": {
+     "same": 0.44300661077934256,
+     "not_sure": 0.5276343219811727,
+     "different": 0.029359067239484823
+    },
+    "skilled_acceptance": 0.011984905443762123,
+    "skilled_outcomes": {
+     "same": 0.011984905443762123,
+     "not_sure": 0.4012072069791436,
+     "different": 0.5868078875770945
+    },
+    "random_acceptance": 0.00012323943661971836,
+    "random_outcomes": {
+     "same": 0.00012323943661971836,
+     "not_sure": 0.028736947470779973,
+     "different": 0.9711398130926003
+    },
+    "skilled_images_accepted": 68,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.030010086080839354
+   },
+   "0.02": {
+    "t_accept": 0.4294099509716034,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.535375285490672,
+    "genuine_outcomes": {
+     "same": 0.535375285490672,
+     "not_sure": 0.4352656472698431,
+     "different": 0.029359067239484823
+    },
+    "skilled_acceptance": 0.021836978537259574,
+    "skilled_outcomes": {
+     "same": 0.021836978537259574,
+     "not_sure": 0.39135513388564613,
+     "different": 0.5868078875770945
+    },
+    "random_acceptance": 0.0003345070422535212,
+    "random_outcomes": {
+     "same": 0.0003345070422535212,
+     "not_sure": 0.028525679865146168,
+     "different": 0.9711398130926003
+    },
+    "skilled_images_accepted": 114,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.04800118577387001
+   }
+  },
+  "datasets": {
+   "bhsig_bengali": {
+    "writers": 20,
+    "eer_skilled": 0.05810584869675779,
+    "eer_random": 0.03782803560076288,
+    "eer_skilled_one_reference": 0.09469866497139225,
+    "genuine_acceptance_at_shared_threshold": 0.5249230769230769,
+    "skilled_acceptance_at_shared_threshold": 0.0006198347107438017,
+    "random_acceptance_at_shared_threshold": 0.0010330578512396695,
+    "eer_skilled_ci": [
+     0.02802276478554099,
+     0.09170503607794696
+    ],
+    "eer_random_ci": [
+     0.026626389113639185,
+     0.04612408576181856
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.39925406989266615,
+     0.6588754811963279
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.5249230769230768,
+     "genuine_outcomes": {
+      "same": 0.5249230769230768,
+      "not_sure": 0.4618461538461538,
+      "different": 0.013230769230769227
+     },
+     "skilled_acceptance": 0.0006198347107438016,
+     "skilled_outcomes": {
+      "same": 0.0006198347107438016,
+      "not_sure": 0.14462809917355374,
+      "different": 0.8547520661157025
+     },
+     "random_acceptance": 0.0010330578512396695,
+     "random_outcomes": {
+      "same": 0.0010330578512396695,
+      "not_sure": 0.05599173553719008,
+      "different": 0.9429752066115703
+     },
+     "skilled_images_accepted": 1,
+     "skilled_images": 484,
+     "skilled_images_upper_bound": 0.009763546418630729
+    }
+   },
+   "bhsig_hindi": {
+    "writers": 32,
+    "eer_skilled": 0.07593808630393996,
+    "eer_random": 0.040260840108401086,
+    "eer_skilled_one_reference": 0.1204164060871378,
+    "genuine_acceptance_at_shared_threshold": 0.4885670731707317,
+    "skilled_acceptance_at_shared_threshold": 0.003205128205128205,
+    "random_acceptance_at_shared_threshold": 0.00021367521367521368,
+    "eer_skilled_ci": [
+     0.04144512950386664,
+     0.10934092982928498
+    ],
+    "eer_random_ci": [
+     0.02762482955989754,
+     0.053990445415872314
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.4077148767308342,
+     0.5793025777246127
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.48856707317073184,
+     "genuine_outcomes": {
+      "same": 0.48856707317073184,
+      "not_sure": 0.49435975609756105,
+      "different": 0.017073170731707322
+     },
+     "skilled_acceptance": 0.0032051282051282037,
+     "skilled_outcomes": {
+      "same": 0.0032051282051282037,
+      "not_sure": 0.1681623931623931,
+      "different": 0.8286324786324785
+     },
+     "random_acceptance": 0.00021367521367521357,
+     "random_outcomes": {
+      "same": 0.00021367521367521357,
+      "not_sure": 0.0768162393162393,
+      "different": 0.9229700854700853
+     },
+     "skilled_images_accepted": 8,
+     "skilled_images": 936,
+     "skilled_images_upper_bound": 0.0153686450640926
+    }
+   },
+   "cedar": {
+    "writers": 11,
+    "eer_skilled": 0.11596320346320346,
+    "eer_random": 0.026461038961038963,
+    "eer_skilled_one_reference": 0.1959686147186147,
+    "genuine_acceptance_at_shared_threshold": 0.4090909090909091,
+    "skilled_acceptance_at_shared_threshold": 0.008333333333333333,
+    "random_acceptance_at_shared_threshold": 0.0,
+    "eer_skilled_ci": [
+     0.06261160714285714,
+     0.16416531385281385
+    ],
+    "eer_random_ci": [
+     0.005228625541125543,
+     0.05103963744588742
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.26746753246753247,
+     0.5813528138528137
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.40909090909090906,
+     "genuine_outcomes": {
+      "same": 0.40909090909090906,
+      "not_sure": 0.5627705627705628,
+      "different": 0.028138528138528143
+     },
+     "skilled_acceptance": 0.008333333333333335,
+     "skilled_outcomes": {
+      "same": 0.008333333333333335,
+      "not_sure": 0.3204545454545455,
+      "different": 0.6712121212121213
+     },
+     "random_acceptance": 0.0,
+     "random_outcomes": {
+      "same": 0.0,
+      "not_sure": 0.025757575757575764,
+      "different": 0.9742424242424244
+     },
+     "skilled_images_accepted": 6,
+     "skilled_images": 264,
+     "skilled_images_upper_bound": 0.04436235279075404
+    }
+   },
+   "sigcomp_dutch": {
+    "writers": 10,
+    "eer_skilled": 0.15910714285714286,
+    "eer_random": 0.011547619047619048,
+    "eer_skilled_one_reference": 0.22398809523809524,
+    "genuine_acceptance_at_shared_threshold": 0.5880952380952381,
+    "skilled_acceptance_at_shared_threshold": 0.028333333333333332,
+    "random_acceptance_at_shared_threshold": 0.0,
+    "eer_skilled_ci": [
+     0.10752808779761905,
+     0.2085006710243779
+    ],
+    "eer_random_ci": [
+     0.001295410906298003,
+     0.027354087213305782
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.44239285714285714,
+     0.7245238095238093
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.5880952380952381,
+     "genuine_outcomes": {
+      "same": 0.5880952380952381,
+      "not_sure": 0.40047619047619043,
+      "different": 0.011428571428571429
+     },
+     "skilled_acceptance": 0.028333333333333332,
+     "skilled_outcomes": {
+      "same": 0.028333333333333332,
+      "not_sure": 0.6883333333333334,
+      "different": 0.2833333333333333
+     },
+     "random_acceptance": 0.0,
+     "random_outcomes": {
+      "same": 0.0,
+      "not_sure": 0.0125,
+      "different": 0.9875
+     },
+     "skilled_images_accepted": 11,
+     "skilled_images": 120,
+     "skilled_images_upper_bound": 0.14716688763624908
+    }
+   },
+   "utsig": {
+    "writers": 23,
+    "eer_skilled": 0.19854563927850413,
+    "eer_random": 0.026658841837091204,
+    "eer_skilled_one_reference": 0.2631606331124377,
+    "genuine_acceptance_at_shared_threshold": 0.27422867513611615,
+    "skilled_acceptance_at_shared_threshold": 0.00894901144640999,
+    "random_acceptance_at_shared_threshold": 0.0,
+    "eer_skilled_without_shared_forger": 0.18836005671782002,
+    "eer_skilled_shared_forger_only": 0.24777874220784346,
+    "eer_skilled_ci": [
+     0.15922719619398853,
+     0.22807340117073677
+    ],
+    "eer_random_ci": [
+     0.014587678675990154,
+     0.03897004589544426
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.20741847826086957,
+     0.3544863636363636
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.2742286751361162,
+     "genuine_outcomes": {
+      "same": 0.2742286751361162,
+      "not_sure": 0.6637023593466425,
+      "different": 0.06206896551724139
+     },
+     "skilled_acceptance": 0.00894901144640999,
+     "skilled_outcomes": {
+      "same": 0.00894901144640999,
+      "not_sure": 0.43590010405827256,
+      "different": 0.5551508844953174
+     },
+     "random_acceptance": 0.0,
+     "random_outcomes": {
+      "same": 0.0,
+      "not_sure": 0.006971904266389177,
+      "different": 0.9930280957336108
+     },
+     "skilled_images_accepted": 42,
+     "skilled_images": 961,
+     "skilled_images_upper_bound": 0.056163842812717996
+    }
+   }
+  }
+ },
+ "passing_triples": {
+  "rule": "mean",
+  "beta": 0.5,
+  "operating_points": {
+   "0.001": {
+    "t_accept": 0.47276243567466736,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.1954322897925708,
+    "genuine_outcomes": {
+     "same": 0.1954322897925708,
+     "not_sure": 0.7774798448435166,
+     "different": 0.027087865363912292
+    },
+    "skilled_acceptance": 0.0013368489833928369,
+    "skilled_outcomes": {
+     "same": 0.0013368489833928369,
+     "not_sure": 0.4142087371145887,
+     "different": 0.5844544139020184
+    },
+    "random_acceptance": 0.0,
+    "random_outcomes": {
+     "same": 0.0,
+     "not_sure": 0.027864357186595953,
+     "different": 0.9721356428134043
+    },
+    "skilled_images_accepted": 10,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.006126894902953477
+   },
+   "0.005": {
+    "t_accept": 0.45315250754356384,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.36946277996426835,
+    "genuine_outcomes": {
+     "same": 0.36946277996426835,
+     "not_sure": 0.6034493546718193,
+     "different": 0.027087865363912292
+    },
+    "skilled_acceptance": 0.006613994615129083,
+    "skilled_outcomes": {
+     "same": 0.006613994615129083,
+     "not_sure": 0.40893159148285246,
+     "different": 0.5844544139020184
+    },
+    "random_acceptance": 0.0,
+    "random_outcomes": {
+     "same": 0.0,
+     "not_sure": 0.027864357186595953,
+     "different": 0.9721356428134043
+    },
+    "skilled_images_accepted": 40,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.018790416455825493
+   },
+   "0.01": {
+    "t_accept": 0.44329705834388733,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.4524165158440294,
+    "genuine_outcomes": {
+     "same": 0.4524165158440294,
+     "not_sure": 0.5204956187920581,
+     "different": 0.027087865363912292
+    },
+    "skilled_acceptance": 0.011891523147656952,
+    "skilled_outcomes": {
+     "same": 0.011891523147656952,
+     "not_sure": 0.40365406295032463,
+     "different": 0.5844544139020184
+    },
+    "random_acceptance": 0.0001255020080321285,
+    "random_outcomes": {
+     "same": 0.0001255020080321285,
+     "not_sure": 0.027738855178563823,
+     "different": 0.9721356428134043
+    },
+    "skilled_images_accepted": 61,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.027231873945805916
+   },
+   "0.02": {
+    "t_accept": 0.4294099509716034,
+    "t_reject": 0.20298230648040771,
+    "genuine_acceptance": 0.5471087554952697,
+    "genuine_outcomes": {
+     "same": 0.5471087554952697,
+     "not_sure": 0.42580337914081784,
+     "different": 0.027087865363912292
+    },
+    "skilled_acceptance": 0.021792215000171856,
+    "skilled_outcomes": {
+     "same": 0.021792215000171856,
+     "not_sure": 0.3937533710978097,
+     "different": 0.5844544139020184
+    },
+    "random_acceptance": 0.00034064830751577736,
+    "random_outcomes": {
+     "same": 0.00034064830751577736,
+     "not_sure": 0.02752370887908017,
+     "different": 0.9721356428134043
+    },
+    "skilled_images_accepted": 102,
+    "skilled_images": 2765,
+    "skilled_images_upper_bound": 0.04334284853204452
+   }
+  },
+  "datasets": {
+   "bhsig_bengali": {
+    "writers": 20,
+    "eer_skilled": 0.05737275243765211,
+    "eer_random": 0.03779835940500481,
+    "eer_skilled_one_reference": 0.09428866314489473,
+    "genuine_acceptance_at_shared_threshold": 0.5254342431761787,
+    "skilled_acceptance_at_shared_threshold": 0.0006257822277847309,
+    "random_acceptance_at_shared_threshold": 0.0010429703796412183,
+    "eer_skilled_ci": [
+     0.027962573722461866,
+     0.0914936726945077
+    ],
+    "eer_random_ci": [
+     0.026606200793895512,
+     0.04631800600818539
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.3996550800878201,
+     0.6586662675697438
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.5254342431761787,
+     "genuine_outcomes": {
+      "same": 0.5254342431761787,
+      "not_sure": 0.46122828784119113,
+      "different": 0.013337468982630276
+     },
+     "skilled_acceptance": 0.000625782227784731,
+     "skilled_outcomes": {
+      "same": 0.000625782227784731,
+      "not_sure": 0.14497288277012935,
+      "different": 0.8544013350020861
+     },
+     "random_acceptance": 0.0010429703796412185,
+     "random_outcomes": {
+      "same": 0.0010429703796412185,
+      "not_sure": 0.0563204005006258,
+      "different": 0.9426366291197331
+     },
+     "skilled_images_accepted": 1,
+     "skilled_images": 484,
+     "skilled_images_upper_bound": 0.009763546418630729
+    }
+   },
+   "bhsig_hindi": {
+    "writers": 32,
+    "eer_skilled": 0.07472306508552044,
+    "eer_random": 0.03931972197866526,
+    "eer_skilled_one_reference": 0.1150803567548499,
+    "genuine_acceptance_at_shared_threshold": 0.4961796351161703,
+    "skilled_acceptance_at_shared_threshold": 0.003278688524590164,
+    "random_acceptance_at_shared_threshold": 0.0002185792349726776,
+    "eer_skilled_ci": [
+     0.040341183757831835,
+     0.10876623073418834
+    ],
+    "eer_random_ci": [
+     0.027359067790735835,
+     0.05440611435572672
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.41712044493609807,
+     0.5837381614198245
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.4961796351161703,
+     "genuine_outcomes": {
+      "same": 0.4961796351161703,
+      "not_sure": 0.4866677062217371,
+      "different": 0.017152658662092625
+     },
+     "skilled_acceptance": 0.003278688524590164,
+     "skilled_outcomes": {
+      "same": 0.003278688524590164,
+      "not_sure": 0.16830601092896175,
+      "different": 0.8284153005464481
+     },
+     "random_acceptance": 0.0002185792349726776,
+     "random_outcomes": {
+      "same": 0.0002185792349726776,
+      "not_sure": 0.07814207650273225,
+      "different": 0.921639344262295
+     },
+     "skilled_images_accepted": 8,
+     "skilled_images": 936,
+     "skilled_images_upper_bound": 0.0153686450640926
+    }
+   },
+   "cedar": {
+    "writers": 11,
+    "eer_skilled": 0.11366758241758242,
+    "eer_random": 0.024782509157509156,
+    "eer_skilled_one_reference": 0.18546817765567766,
+    "genuine_acceptance_at_shared_threshold": 0.4217032967032967,
+    "skilled_acceptance_at_shared_threshold": 0.008413461538461538,
+    "random_acceptance_at_shared_threshold": 0.0,
+    "eer_skilled_ci": [
+     0.06108076942898371,
+     0.16285392187177902
+    ],
+    "eer_random_ci": [
+     0.005228625541125543,
+     0.04571826659603458
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.27261337868480723,
+     0.5956854866317483
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.4217032967032967,
+     "genuine_outcomes": {
+      "same": 0.4217032967032967,
+      "not_sure": 0.5512820512820513,
+      "different": 0.027014652014652012
+     },
+     "skilled_acceptance": 0.00841346153846154,
+     "skilled_outcomes": {
+      "same": 0.00841346153846154,
+      "not_sure": 0.32211538461538464,
+      "different": 0.6694711538461539
+     },
+     "random_acceptance": 0.0,
+     "random_outcomes": {
+      "same": 0.0,
+      "not_sure": 0.02323717948717949,
+      "different": 0.9767628205128206
+     },
+     "skilled_images_accepted": 6,
+     "skilled_images": 264,
+     "skilled_images_upper_bound": 0.04436235279075404
+    }
+   },
+   "sigcomp_dutch": {
+    "writers": 10,
+    "eer_skilled": 0.15910714285714286,
+    "eer_random": 0.011547619047619048,
+    "eer_skilled_one_reference": 0.22398809523809524,
+    "genuine_acceptance_at_shared_threshold": 0.5880952380952381,
+    "skilled_acceptance_at_shared_threshold": 0.028333333333333332,
+    "random_acceptance_at_shared_threshold": 0.0,
+    "eer_skilled_ci": [
+     0.10752808779761905,
+     0.2085006710243779
+    ],
+    "eer_random_ci": [
+     0.001295410906298003,
+     0.027354087213305782
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.44239285714285714,
+     0.7245238095238093
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.5880952380952381,
+     "genuine_outcomes": {
+      "same": 0.5880952380952381,
+      "not_sure": 0.40047619047619043,
+      "different": 0.011428571428571429
+     },
+     "skilled_acceptance": 0.028333333333333332,
+     "skilled_outcomes": {
+      "same": 0.028333333333333332,
+      "not_sure": 0.6883333333333334,
+      "different": 0.2833333333333333
+     },
+     "random_acceptance": 0.0,
+     "random_outcomes": {
+      "same": 0.0,
+      "not_sure": 0.0125,
+      "different": 0.9875
+     },
+     "skilled_images_accepted": 11,
+     "skilled_images": 120,
+     "skilled_images_upper_bound": 0.14716688763624908
+    }
+   },
+   "utsig": {
+    "writers": 23,
+    "eer_skilled": 0.18934005732196788,
+    "eer_random": 0.022907666959770343,
+    "eer_skilled_one_reference": 0.2496410529165706,
+    "genuine_acceptance_at_shared_threshold": 0.2939009414654114,
+    "skilled_acceptance_at_shared_threshold": 0.008452688424512796,
+    "random_acceptance_at_shared_threshold": 0.0,
+    "eer_skilled_without_shared_forger": 0.18012724671453478,
+    "eer_skilled_shared_forger_only": 0.2328767466872136,
+    "eer_skilled_ci": [
+     0.15401497202375972,
+     0.22004735766089298
+    ],
+    "eer_random_ci": [
+     0.012594538066939743,
+     0.03287207329510232
+    ],
+    "genuine_acceptance_at_1pct_ci": [
+     0.21860841423948218,
+     0.37223995547711425
+    ],
+    "at_1pct": {
+     "t_accept": 0.44329705834388733,
+     "t_reject": 0.20298230648040771,
+     "genuine_acceptance": 0.29390094146541135,
+     "genuine_outcomes": {
+      "same": 0.29390094146541135,
+      "not_sure": 0.6520671305771593,
+      "different": 0.054031927957429386
+     },
+     "skilled_acceptance": 0.008452688424512796,
+     "skilled_outcomes": {
+      "same": 0.008452688424512796,
+      "not_sure": 0.4438835407372622,
+      "different": 0.5476637708382249
+     },
+     "random_acceptance": 0.0,
+     "random_outcomes": {
+      "same": 0.0,
+      "not_sure": 0.004578539563277764,
+      "different": 0.9954214604367223
+     },
+     "skilled_images_accepted": 35,
+     "skilled_images": 961,
+     "skilled_images_upper_bound": 0.047999477039873104
+    }
+   }
+  }
+ },
+ "share_of_triples_passing_agreement": 0.9572916666666667
+}

@@ -1,0 +1,19 @@
+{
+ "bhsig_bengali test": 20,
+ "bhsig_bengali train": 60,
+ "bhsig_bengali val": 20,
+ "bhsig_hindi test": 32,
+ "bhsig_hindi train": 96,
+ "bhsig_hindi val": 32,
+ "cedar test": 11,
+ "cedar train": 33,
+ "cedar val": 11,
+ "sigcomp_dutch test": 10,
+ "sigcomp_dutch train": 33,
+ "sigcomp_dutch val": 11,
+ "sohi heldout": 123,
+ "utsig test": 23,
+ "utsig train": 69,
+ "utsig val": 23,
+ "writers with evaluation trials": 316
+}

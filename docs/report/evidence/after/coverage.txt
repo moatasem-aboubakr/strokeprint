@@ -1,0 +1,15 @@
+Name                        Stmts   Miss  Cover
+-----------------------------------------------
+strokeprint/__init__.py         0      0   100%
+strokeprint/bench.py          145    145     0%
+strokeprint/calibrate.py      168    130    23%
+strokeprint/data.py           334    210    37%
+strokeprint/evaluate.py       289    158    45%
+strokeprint/model.py           68     11    84%
+strokeprint/preprocess.py     116      2    98%
+strokeprint/quality.py         34      0   100%
+strokeprint/server.py         257     27    89%
+strokeprint/train.py          221    157    29%
+strokeprint/verify.py          58      1    98%
+-----------------------------------------------
+TOTAL                        1690    841    50%

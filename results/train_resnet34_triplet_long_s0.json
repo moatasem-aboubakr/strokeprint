@@ -1,0 +1,180 @@
+{
+ "args": {
+  "name": "resnet34_triplet_long_s0",
+  "backbone": "resnet34",
+  "loss": "triplet",
+  "margin": 0.2,
+  "delta": 0.3,
+  "epochs": 10,
+  "steps_per_epoch": 250,
+  "frozen_steps": 150,
+  "writers_per_batch": 8,
+  "per_writer": 3,
+  "lr": 0.001,
+  "seed": 0,
+  "workers": 6
+ },
+ "epochs": [
+  {
+   "epoch": 0,
+   "step": 250,
+   "loss": 0.11725470635294914,
+   "active_fraction": 0.1369574078414589,
+   "images_per_second": 65.54360330233433,
+   "selection_gar_at_1pct": 0.16289439868471808,
+   "pooled_eer_skilled": 0.2548470813695597,
+   "datasets": {
+    "bhsig_bengali": 0.1802,
+    "bhsig_hindi": 0.1747,
+    "cedar": 0.1878,
+    "sigcomp_dutch": 0.2623,
+    "utsig": 0.3011
+   }
+  },
+  {
+   "epoch": 1,
+   "step": 500,
+   "loss": 0.11847304420173169,
+   "active_fraction": 0.04104444444924593,
+   "images_per_second": 43.27172391880536,
+   "selection_gar_at_1pct": 0.11897323381257593,
+   "pooled_eer_skilled": 0.2297815322080487,
+   "datasets": {
+    "bhsig_bengali": 0.186,
+    "bhsig_hindi": 0.1249,
+    "cedar": 0.1701,
+    "sigcomp_dutch": 0.2877,
+    "utsig": 0.2943
+   }
+  },
+  {
+   "epoch": 2,
+   "step": 750,
+   "loss": 0.10851524029672145,
+   "active_fraction": 0.02544444447942078,
+   "images_per_second": 40.61103763178369,
+   "selection_gar_at_1pct": 0.25843051205437684,
+   "pooled_eer_skilled": 0.19941189436356446,
+   "datasets": {
+    "bhsig_bengali": 0.1887,
+    "bhsig_hindi": 0.109,
+    "cedar": 0.1754,
+    "sigcomp_dutch": 0.2532,
+    "utsig": 0.2649
+   }
+  },
+  {
+   "epoch": 3,
+   "step": 1000,
+   "loss": 0.10253145238757133,
+   "active_fraction": 0.018168518540915102,
+   "images_per_second": 42.425680554770906,
+   "selection_gar_at_1pct": 0.2155914701825179,
+   "pooled_eer_skilled": 0.2099271774026829,
+   "datasets": {
+    "bhsig_bengali": 0.1407,
+    "bhsig_hindi": 0.1323,
+    "cedar": 0.1996,
+    "sigcomp_dutch": 0.2723,
+    "utsig": 0.29
+   }
+  },
+  {
+   "epoch": 4,
+   "step": 1250,
+   "loss": 0.10117534311115742,
+   "active_fraction": 0.014650000031571835,
+   "images_per_second": 44.27041199618076,
+   "selection_gar_at_1pct": 0.2922980193660885,
+   "pooled_eer_skilled": 0.1786392930486915,
+   "datasets": {
+    "bhsig_bengali": 0.1639,
+    "bhsig_hindi": 0.0938,
+    "cedar": 0.1789,
+    "sigcomp_dutch": 0.2417,
+    "utsig": 0.2451
+   }
+  },
+  {
+   "epoch": 5,
+   "step": 1500,
+   "loss": 0.08981213062629104,
+   "active_fraction": 0.00932962965266779,
+   "images_per_second": 44.25505378752294,
+   "selection_gar_at_1pct": 0.2070123030386598,
+   "pooled_eer_skilled": 0.18297523502255683,
+   "datasets": {
+    "bhsig_bengali": 0.166,
+    "bhsig_hindi": 0.0967,
+    "cedar": 0.1888,
+    "sigcomp_dutch": 0.2343,
+    "utsig": 0.2703
+   }
+  },
+  {
+   "epoch": 6,
+   "step": 1750,
+   "loss": 0.07709678137302399,
+   "active_fraction": 0.0067907407712191345,
+   "images_per_second": 44.20458590663885,
+   "selection_gar_at_1pct": 0.15788427142513373,
+   "pooled_eer_skilled": 0.17365420728373637,
+   "datasets": {
+    "bhsig_bengali": 0.1625,
+    "bhsig_hindi": 0.0827,
+    "cedar": 0.1589,
+    "sigcomp_dutch": 0.2343,
+    "utsig": 0.2534
+   }
+  },
+  {
+   "epoch": 7,
+   "step": 2000,
+   "loss": 0.06401520340330899,
+   "active_fraction": 0.0041944444549735635,
+   "images_per_second": 43.92928520836583,
+   "selection_gar_at_1pct": 0.14972356124658914,
+   "pooled_eer_skilled": 0.15694153915193793,
+   "datasets": {
+    "bhsig_bengali": 0.1247,
+    "bhsig_hindi": 0.0754,
+    "cedar": 0.1386,
+    "sigcomp_dutch": 0.2294,
+    "utsig": 0.2429
+   }
+  },
+  {
+   "epoch": 8,
+   "step": 2250,
+   "loss": 0.05381338205188513,
+   "active_fraction": 0.002727777772815898,
+   "images_per_second": 43.39311434246641,
+   "selection_gar_at_1pct": 0.19794024075231573,
+   "pooled_eer_skilled": 0.15459602267856926,
+   "datasets": {
+    "bhsig_bengali": 0.1351,
+    "bhsig_hindi": 0.0594,
+    "cedar": 0.1524,
+    "sigcomp_dutch": 0.2523,
+    "utsig": 0.2363
+   }
+  },
+  {
+   "epoch": 9,
+   "step": 2500,
+   "loss": 0.055363922499120234,
+   "active_fraction": 0.002585185199743137,
+   "images_per_second": 43.527095168723946,
+   "selection_gar_at_1pct": 0.18538366413380125,
+   "pooled_eer_skilled": 0.1527956177144088,
+   "datasets": {
+    "bhsig_bengali": 0.128,
+    "bhsig_hindi": 0.0555,
+    "cedar": 0.1549,
+    "sigcomp_dutch": 0.2483,
+    "utsig": 0.2359
+   }
+  }
+ ],
+ "best": 0.2922980193660885
+}

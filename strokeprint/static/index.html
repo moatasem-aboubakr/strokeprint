@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Strokeprint: signature verification</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%230b57d0%22/%3E%3Cpath%20d%3D%22M6.5%2020.5c2.6-.4%203.6-8.5%206.4-8.5%202.6%200%20.6%208%203.6%208%202.6%200%202.8-5.6%205.1-5.6%201.7%200%201.6%202.9%203.9%202.9%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #101828; --muted: #475467; --line: #d0d5dd; --dash: #8c8c8c; --page: #f4f5f7; --surface: #fff;
+    --accent: #0b57d0; --accent-soft: #eaf1fd;
+    --same: #146c2e; --same-soft: #e7f4eb;
+    --different: #b3261e; --different-soft: #fcebea;
+    --unsure: #8a5300; --unsure-soft: #fcf1df;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  header, main, footer { max-width: 58rem; margin: 0 auto; padding: 0 1rem; }
+  header { padding-top: 1.5rem; }
+  h1 { font-size: 1.5rem; letter-spacing: -0.015em; margin: 0; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; }
+  .mark { width: 2rem; height: 2rem; flex: none; }
+  .tagline { color: var(--muted); margin: 0.25rem 0 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.125rem; margin: 1rem 0; }
+  h2 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.125rem; margin: 0 0 0.35rem; }
+  .step { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.875rem; }
+  .hint { color: var(--muted); margin: 0 0 1rem; }
+  .slots { display: grid; gap: 0.75rem; }
+  @media (min-width: 46rem) { .slots { grid-template-columns: repeat(3, 1fr); } }
+  .slot { position: relative; display: flex; flex-direction: column; gap: 0.5rem; min-height: 5.75rem; padding: 0.8rem; border: 2px dashed var(--dash); border-radius: 12px; background: var(--surface); cursor: pointer; }
+  .slot.filled { border-style: solid; }
+  .slot.good { border-color: var(--same); }
+  .slot.bad { border-color: var(--different); }
+  .slot.over, .primary.over { outline: 3px solid var(--accent); background: var(--accent-soft); }
+  .slot-name { font-weight: 600; }
+  .slot-hint, .slot-note { color: var(--muted); font-size: 0.9375rem; }
+  .slot.filled .slot-hint { display: none; }
+  .slot.good .slot-note { color: var(--same); font-weight: 600; }
+  .slot.good .slot-note::before { content: "\2713  "; }
+  .slot.bad .slot-note { color: var(--different); }
+  .slot.busy .slot-note::before, .working:not(:empty)::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.1em; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  .mouse { display: none; }
+  @media (hover: hover) and (pointer: fine) { .mouse { display: inline; } .touch { display: none; } }
+  .crop { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: contain; background: #000; border-radius: 8px; }
+  /* Invisible but still focusable, so the camera or file picker opens from the keyboard too. */
+  input[type=file] { position: absolute; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; }
+  label:has(input:focus-visible), button:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  #agreement { min-height: 1.45em; margin: 0.9rem 0 0; font-weight: 600; }
+  #agreement.good { color: var(--same); }
+  #agreement.bad { color: var(--different); }
+  .primary { position: relative; display: block; padding: 1rem; border-radius: 12px; background: var(--accent); color: #fff; font-size: 1.0625rem; font-weight: 600; text-align: center; cursor: pointer; }
+  .primary.over { color: var(--ink); }
+  .verdict { display: flex; gap: 0.75rem; align-items: flex-start; margin-top: 1rem; padding: 0.9rem 1rem; border-radius: 12px; background: var(--page); }
+  .verdict::before { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; color: #fff; font-weight: 700; background: var(--muted); content: "!"; }
+  .verdict.same { background: var(--same-soft); }
+  .verdict.same::before { background: var(--same); content: "\2713"; }
+  .verdict.different { background: var(--different-soft); }
+  .verdict.different::before { background: var(--different); content: "\2715"; }
+  .verdict.not_sure { background: var(--unsure-soft); }
+  .verdict.not_sure::before { background: var(--unsure); content: "?"; }
+  #verdict { margin: 0; font-size: 1.25rem; font-weight: 700; }
+  #verdict:focus { outline: none; }
+  .verdict.same #verdict { color: var(--same); }
+  .verdict.different #verdict { color: var(--different); }
+  .verdict.not_sure #verdict { color: var(--unsure); }
+  #verdict-detail { margin: 0.2rem 0 0; }
+  #verdict-detail:empty { display: none; }
+  .compared { margin-top: 0.75rem; }
+  #query, #refs { max-width: 34rem; }
+  .compared h3 { font-size: 0.9375rem; color: var(--muted); font-weight: 600; margin: 0.75rem 0 0.4rem; }
+  #refs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+  #notice { margin: 1rem 0 0; padding: 0.75rem 1rem; border-radius: 10px; background: var(--different-soft); color: var(--different); font-weight: 600; }
+  #notice:empty { padding: 0; margin: 0; }
+  .working { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); margin: 0; padding: 0.6rem 1rem; border-radius: 999px; background: var(--ink); color: #fff; font-size: 0.9375rem; box-shadow: 0 4px 14px rgba(16, 24, 40, 0.2); pointer-events: none; }
+  .working:empty { padding: 0; box-shadow: none; }
+  footer { padding-bottom: 5rem; color: var(--muted); }
+  .secondary { min-height: 2.75rem; padding: 0.6rem 1.1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  details { margin-top: 1.25rem; }
+  summary { min-height: 2.75rem; display: flex; align-items: center; color: var(--ink); font-weight: 600; cursor: pointer; }
+  details ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+  details li { margin-bottom: 0.4rem; }
+  .privacy { margin-top: 1rem; font-size: 0.9375rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="#0b57d0"/><path d="M6.5 20.5c2.6-.4 3.6-8.5 6.4-8.5 2.6 0 .6 8 3.6 8 2.6 0 2.8-5.6 5.1-5.6 1.7 0 1.6 2.9 3.9 2.9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Strokeprint</h1>
+  <p class="tagline">Check a handwritten signature against three of the same person's.</p>
+</header>
+<main>
+  <p id="notice" role="alert"></p>
+  <noscript><p>Strokeprint needs JavaScript to send photos.</p></noscript>
+
+  <section class="card" aria-labelledby="refs-title">
+    <h2 id="refs-title"><span class="step" aria-hidden="true">1</span>Three reference signatures</h2>
+    <p class="hint">Sign three times on blank paper with the same pen, then photograph each signature so it fills most of the frame.</p>
+    <div class="slots">
+      <label class="slot" data-slot="1"><span class="slot-name">Reference 1</span><span class="slot-hint"><span class="touch">Tap to take a photo</span><span class="mouse">Click to choose a photo, or drop one here</span></span><span class="slot-note"></span><input type="file" accept="image/*" capture="environment"></label>
+      <label class="slot" data-slot="2"><span class="slot-name">Reference 2</span><span class="slot-hint"><span class="touch">Tap to take a photo</span><span class="mouse">Click to choose a photo, or drop one here</span></span><span class="slot-note"></span><input type="file" accept="image/*" capture="environment"></label>
+      <label class="slot" data-slot="3"><span class="slot-name">Reference 3</span><span class="slot-hint"><span class="touch">Tap to take a photo</span><span class="mouse">Click to choose a photo, or drop one here</span></span><span class="slot-note"></span><input type="file" accept="image/*" capture="environment"></label>
+    </div>
+    <p id="agreement" role="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="check-title">
+    <h2 id="check-title"><span class="step" aria-hidden="true">2</span>Signature to check</h2>
+    <p class="hint" id="check-hint">Add three references that match each other first.</p>
+    <label class="primary" id="check" hidden><span class="touch">Take a photo of the signature to check</span><span class="mouse">Choose a photo of the signature to check, or drop it here</span><input type="file" accept="image/*" capture="environment"></label>
+    <div id="result" hidden>
+      <div class="verdict" id="verdict-box">
+        <div>
+          <p id="verdict" tabindex="-1"></p>
+          <p id="verdict-detail"></p>
+        </div>
+      </div>
+      <div class="compared">
+        <h3 id="query-title">What was checked</h3>
+        <img class="crop" id="query" alt="The cleaned signature that was checked">
+        <h3 id="refs-compared">Compared with</h3>
+        <div id="refs"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <button type="button" class="secondary" id="reset">Start over</button>
+  <details>
+    <summary>How it works</summary>
+    <ul>
+      <li>Each photo is turned into a clean black-and-white image of the ink. The images shown here are exactly what the model compares.</li>
+      <li>A neural network trained on public signature collections, never on you, compares the shapes. Photos that are blurry, too small, cut off or faint are refused with the reason.</li>
+      <li>The answer is Same, Different or Not sure. Not sure means sign again. It can be wrong in both directions: treat it as a second opinion, never as proof, and do not use it for legal or financial decisions.</li>
+    </ul>
+  </details>
+  <p class="privacy">Photos are processed in memory and never stored. Start over clears them.</p>
+</footer>
+<p id="working" class="working" role="status"></p>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const slots = [...document.querySelectorAll(".slot")];
+const UNREACHABLE = "Could not reach the server. Check your connection and try again.";
+const TIMED_OUT = "The server took too long to answer. Try again.";
+const TOO_LARGE = "That photo is too large. Take it again at a lower resolution.";
+const UNAVAILABLE = "The server cannot take the request right now. Try again in a moment.";
+// A photo is answered in a few seconds; past this the page stops waiting and says so.
+const PATIENCE_MS = 60000;
+const DETAIL = {
+  same: "Its shape matches the three references. Treat this as a second opinion, not proof.",
+  different: "Its shape does not match the three references.",
+  not_sure: "",
+};
+// Issued by the server at each Start over and kept only in this page's memory. The header goes
+// with every call, even before the first token: other sites cannot send it at all.
+let token = "none";
+const EMPTY = { slots: [null, null, null], ready: false, message: "", retake: [], kind: "" };
+// The last reference status the server sent; redrawn when a call fails and changes nothing.
+let status = EMPTY;
+// Slots whose photo is still on its way, so a reply for one slot leaves the others' state alone.
+const reading = new Set();
+// Calls in progress, latest last: the status pill names the latest one still running.
+const doing = [];
+// Every call waits for the latest Start over, so a photo chosen while a session is starting
+// goes to the new session instead of being dropped.
+let session = Promise.resolve();
+
+async function send(url, file, label) {
+  doing.push(label);
+  $("working").textContent = label;
+  try {
+    // The photo goes as the raw body so the server keeps it in memory.
+    const response = await fetch(url, {
+      method: "POST",
+      body: file,
+      headers: { "X-Session": token },
+      signal: AbortSignal.timeout(PATIENCE_MS),
+    });
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      // Something in front of the server answered (a proxy's 413 or 502), not the server.
+      return { ok: false, message: response.status === 413 ? TOO_LARGE : UNAVAILABLE };
+    }
+    return await response.json();
+  } catch (error) {
+    return error.name === "TimeoutError" ? { ok: false, message: TIMED_OUT } : null;
+  } finally {
+    doing.splice(doing.indexOf(label), 1);
+    $("working").textContent = doing.at(-1) ?? "";
+  }
+}
+
+function showNotice(text) {
+  $("notice").textContent = text;
+  if (text) $("notice").scrollIntoView({ block: "center" });
+}
+
+function showSlot(slot, crop, kind, note) {
+  slot.querySelector("img")?.remove();
+  slot.classList.remove("good", "bad", "busy");
+  if (kind) slot.classList.add(kind);
+  slot.classList.toggle("filled", Boolean(crop));
+  if (crop) {
+    const img = document.createElement("img");
+    img.className = "crop";
+    img.src = crop;
+    img.alt = `Cleaned ${slot.querySelector(".slot-name").textContent.toLowerCase()}`;
+    slot.querySelector(".slot-name").after(img);
+  }
+  slot.querySelector(".slot-note").textContent = note;
+}
+
+function render(reply) {
+  status = reply;
+  slots.forEach((slot, i) => {
+    const crop = reply.slots[i];
+    const retake = reply.retake.includes(i + 1);
+    const why = reply.kind === "copy" ? "Same signing as another reference." : "Does not match the others.";
+    showSlot(slot, crop, crop ? (retake ? "bad" : "good") : "", !crop ? "" : retake ? why : "Usable");
+  });
+  for (const n of reading) {
+    slots[n - 1].classList.add("busy");
+    slots[n - 1].querySelector(".slot-note").textContent = "Reading the photo";
+  }
+  $("agreement").textContent = reply.message;
+  $("agreement").className = reply.ready ? "good" : reply.retake.length ? "bad" : "";
+  $("check").hidden = !reply.ready;
+  $("check-hint").hidden = reply.ready;
+}
+
+function sessionEnded(reply) {
+  render(EMPTY);
+  $("result").hidden = true;
+  showNotice(reply.message);
+}
+
+async function addReference(slot, file) {
+  await session;
+  const n = Number(slot.dataset.slot);
+  const sentWith = token;
+  showNotice("");
+  $("result").hidden = true;
+  reading.add(n);
+  render(status);
+  const reply = await send(`/api/reference/${n}`, file, `Reading reference ${n}`);
+  reading.delete(n);
+  // Start over was pressed while this photo was on its way: the reply is for an ended session.
+  if (sentWith !== token) return;
+  if (reply?.expired) return sessionEnded(reply);
+  if (!reply?.slots) {
+    showNotice(reply?.message ?? UNREACHABLE);
+    render(status);
+    return;
+  }
+  render(reply);
+  if (!reply.ok) {
+    showSlot(slot, reply.crop, "bad", reply.problem);
+    $("agreement").textContent = reply.problem;
+    $("agreement").className = "bad";
+  } else if (!reply.message) {
+    $("agreement").textContent = `Reference ${n} is usable.`;
+    $("agreement").className = "";
+  }
+}
+
+async function checkSignature(file) {
+  await session;
+  const sentWith = token;
+  showNotice("");
+  $("result").hidden = true;
+  const reply = await send("/api/check", file, "Checking the signature");
+  if (sentWith !== token) return;
+  if (reply?.expired) return sessionEnded(reply);
+  // Without three matching references the server sends its own view of them: show it.
+  if (reply?.status) render(reply.status);
+  if (!reply?.verdict && !reply?.problem) {
+    showNotice(reply?.message ?? UNREACHABLE);
+    return;
+  }
+  $("verdict-box").className = `verdict ${reply.verdict ?? "problem"}`;
+  $("verdict").textContent = reply.verdict ? reply.message : reply.problem;
+  $("verdict-detail").textContent = reply.verdict ? DETAIL[reply.verdict] : "";
+  $("query").hidden = $("query-title").hidden = !reply.crop;
+  if (reply.crop) $("query").src = reply.crop;
+  $("refs").replaceChildren();
+  $("refs-compared").hidden = !reply.verdict;
+  if (reply.verdict) {
+    for (const [i, crop] of reply.references.entries()) {
+      const img = document.createElement("img");
+      img.className = "crop";
+      img.src = crop;
+      img.alt = `Reference ${i + 1}`;
+      $("refs").append(img);
+    }
+  }
+  $("result").hidden = false;
+  // Moving focus to the answer makes screen readers read it and scrolls it into view.
+  $("verdict").focus();
+}
+
+async function startOver() {
+  const reply = await send("/api/reset", null, "Starting over");
+  if (!reply?.ok) {
+    showNotice(reply?.message ?? UNREACHABLE);
+    return;
+  }
+  token = reply.token;
+  reading.clear();
+  showNotice("");
+  render(EMPTY);
+  $("result").hidden = true;
+}
+
+function restart() {
+  session = session.then(startOver);
+}
+
+function onFile(input, handle) {
+  input.addEventListener("change", () => {
+    const file = input.files[0];
+    input.value = "";
+    if (file) handle(file);
+  });
+}
+
+function onDrop(target, handle) {
+  target.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    target.classList.add("over");
+  });
+  target.addEventListener("dragleave", () => target.classList.remove("over"));
+  target.addEventListener("drop", (event) => {
+    event.preventDefault();
+    target.classList.remove("over");
+    const file = event.dataTransfer.files[0];
+    if (file) handle(file);
+  });
+}
+
+for (const slot of slots) {
+  onFile(slot.querySelector("input"), (file) => addReference(slot, file));
+  onDrop(slot, (file) => addReference(slot, file));
+}
+onFile($("check").querySelector("input"), checkSignature);
+onDrop($("check"), checkSignature);
+// A file dropped beside a target would otherwise replace the page and end the session.
+window.addEventListener("dragover", (event) => event.preventDefault());
+window.addEventListener("drop", (event) => event.preventDefault());
+$("reset").addEventListener("click", restart);
+
+// A freshly opened page starts a new session.
+restart();
+</script>
+</body>
+</html>

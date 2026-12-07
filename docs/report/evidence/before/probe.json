@@ -1,0 +1,204 @@
+{
+ "base": "http://127.0.0.1:8766",
+ "rss_mb_idle": 571.71875,
+ "latency_first_reference_s": 0.3920970000035595,
+ "first_reference_reply": {
+  "ok": true,
+  "problem": null,
+  "message": ""
+ },
+ "latency_reference_warm": {
+  "ref1.jpg": {
+   "bytes": 1320344,
+   "median_s": 0.25233750000188593,
+   "max_s": 0.2622196250013076,
+   "ok": true,
+   "problem": null
+  },
+  "ref1.heic": {
+   "bytes": 7300459,
+   "median_s": 0.9131982499966398,
+   "max_s": 0.93533487500099,
+   "ok": true,
+   "problem": null
+  },
+  "ref1_48mp.jpg": {
+   "bytes": 5154647,
+   "median_s": 0.35274616700189654,
+   "max_s": 0.4274288329979754,
+   "ok": true,
+   "problem": null
+  }
+ },
+ "rss_mb_after_latency": 1545.546875,
+ "enrol_reply": {
+  "ok": true,
+  "ready": true,
+  "message": "The references are good.",
+  "retake": []
+ },
+ "check_replies": {
+  "query_same_hand.jpg": {
+   "status": 200,
+   "seconds": 0.2572794169973349,
+   "ok": true,
+   "verdict": "same",
+   "message": "Same signature"
+  },
+  "query_other_hand.jpg": {
+   "status": 200,
+   "seconds": 0.3340469589966233,
+   "ok": true,
+   "verdict": "different",
+   "message": "Different signature"
+  },
+  "query_other_name.jpg": {
+   "status": 200,
+   "seconds": 0.5075397089967737,
+   "ok": true,
+   "verdict": "not_sure",
+   "message": "Not sure. Sign again and take a new photo."
+  }
+ },
+ "check_blank.jpg": {
+  "ok": false,
+  "message": "The photo shows no signature. Photograph the signature on blank paper."
+ },
+ "check_cut_off.jpg": {
+  "ok": false,
+  "message": "The photo has ink touching its border. Keep the whole signature inside the frame and only paper around it."
+ },
+ "cross_device_reference_read": {
+  "status": 200,
+  "victim_crops_returned": 2,
+  "reply_keys": [
+   "crop",
+   "message",
+   "ok",
+   "problem",
+   "ready",
+   "retake",
+   "slot",
+   "slots"
+  ]
+ },
+ "cross_site_reference_replace": {
+  "status": 200,
+  "accepted": true,
+  "access_control_allow_origin": null
+ },
+ "docs_endpoints": {
+  "/docs": 200,
+  "/redoc": 200,
+  "/openapi.json": 200
+ },
+ "page_headers": {
+  "content-security-policy": null,
+  "x-content-type-options": null,
+  "x-frame-options": null,
+  "referrer-policy": null,
+  "cache-control": null
+ },
+ "unknown_slot": {
+  "/api/reference/0": 404,
+  "/api/reference/4": 404,
+  "/api/reference/abc": 422
+ },
+ "wrong_method": 405,
+ "extreme_images": {
+  "png_1x5000": {
+   "status": 500,
+   "json": false,
+   "problem": "Internal Server Error"
+  },
+  "png_5000x1": {
+   "status": 500,
+   "json": false,
+   "problem": "Internal Server Error"
+  },
+  "png_9000x1": {
+   "status": 500,
+   "json": false,
+   "problem": "Internal Server Error"
+  },
+  "empty_body": {
+   "status": 200,
+   "json": true,
+   "problem": "Reference 1 is not a photo I can read. Take it again."
+  },
+  "truncated_jpeg": {
+   "status": 200,
+   "json": true,
+   "problem": "Reference 1 is not a photo I can read. Take it again."
+  }
+ },
+ "decompression_bombs": {
+  "png_12000x12000": {
+   "file_bytes": 168647,
+   "pixels": 144000000,
+   "status": 200,
+   "seconds": 0.3520917499990901,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper.",
+   "rss_mb_before": 1569.625,
+   "rss_mb_peak": 2200.828125
+  },
+  "png_14000x14000": {
+   "file_bytes": 223079,
+   "pixels": 196000000,
+   "status": 200,
+   "seconds": 0.056464667002728675,
+   "problem": "Reference 1 is not a photo I can read. Take it again.",
+   "rss_mb_before": 2130.140625,
+   "rss_mb_peak": 2130.359375
+  }
+ },
+ "crafted_inputs": {
+  "j2k_4032x3024_cb4.jp2": {
+   "bytes": 28480,
+   "status": 200,
+   "seconds": 0.6634240409985068,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper."
+  },
+  "jpeg_jfif_dpi_exif_orientation6_bad_offset.jpg": {
+   "bytes": 723,
+   "status": 200,
+   "seconds": 0.015292125004634727,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper."
+  },
+  "tiff_4032x3024_tiles16.tif": {
+   "bytes": 55184,
+   "status": 200,
+   "seconds": 0.06058929199934937,
+   "problem": "Reference 1 shows no signature. Photograph the signature on blank paper."
+  }
+ },
+ "oversized_body_256mb": {
+  "status": 200,
+  "seconds": 0.10958916699746624,
+  "reply": {
+   "ok": false,
+   "slot": 1,
+   "problem": "Reference 1 is not a photo I can read. Take it again.",
+   "crop": null,
+   "slots": [
+    null,
+    null,
+    null
+   ],
+   "ready": false,
+   "message": "",
+   "retake": []
+  },
+  "rss_mb_before": 1672.015625,
+  "rss_mb_peak": 1673.234375
+ },
+ "page_load_during_48mp_upload_s": 0.12317233300564112,
+ "upload_48mp_s": 0.3774254999952973,
+ "upload_racing_start_over": {
+  "reset_status": 200,
+  "late_upload_status": "HTTP/1.1 200 OK",
+  "late_upload_ok": true,
+  "slot1_filled_after_start_over": true
+ },
+ "rss_mb_end": 2370.84375
+}

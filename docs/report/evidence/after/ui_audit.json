@@ -1,0 +1,29 @@
+{
+ "axe": {
+  "empty": [],
+  "references": [],
+  "verdict": []
+ },
+ "states": {
+  "empty": "Strokeprint\n\nCheck a handwritten signature against three of the same person's.\n\n1\nThree reference signatures\n\nSign three times on blank paper with the same pen, then photograph each signature so it fills most of the frame.\n\nReference 1\nTap to take a photo\nReference 2\nTap to take a photo\nReference 3\nTap to take a photo\n\n2\nSignature to check\n\nAdd three references that match each other first.\n\nStart over\nHow it works\n\nPhotos are processed in memory and never stored. Start over clears them.",
+  "references": "Strokeprint\n\nCheck a handwritten signature against three of the same person's.\n\n1\nThree reference signatures\n\nSign three times on blank paper with the same pen, then photograph each signature so it fills most of the frame.\n\nReference 1\nUsable\nReference 2\nUsable\nReference 3\nUsable\n\nThe references are good.\n\n2\nSignature to check\nTake a photo of the signature to check\nStart over\nHow it works\n\nPhotos are processed in memory and never stored. Start over clears them.",
+  "query_same_hand": "Same signature",
+  "query_other_hand": "Different signature",
+  "query_other_name": "Not sure. Sign again and take a new photo.",
+  "reference_problem": "Strokeprint\n\nCheck a handwritten signature against three of the same person's.\n\n1\nThree reference signatures\n\nSign three times on blank paper with the same pen, then photograph each signature so it fills most of the frame.\n\nReference 1\nTap to take a photo\nReference 1 shows no signature. Photograph the signature on blank paper.\nReference 2\nUsable\nReference 3\nUsable\n\nReference 1 shows no signature. Photograph the signature on blank paper.\n\n2\nSignature to check\n\nAdd three references that match each other first.\n\nStart over\nHow it works\n\nPhotos are processed in memory and never stored. Start over clears them.",
+  "unprocessable_photo": "Strokeprint\n\nCheck a handwritten signature against three of the same person's.\n\n1\nThree reference signatures\n\nSign three times on blank paper with the same pen, then photograph each signature so it fills most of the frame.\n\nReference 1\nTap to take a photo\nReference 2\nTap to take a photo\nReference 2 shows no signature. Photograph the signature on blank paper.\nReference 3\nUsable\n\nReference 2 shows no signature. Photograph the signature on blank paper.\n\n2\nSignature to check\n\nAdd three references that match each other first.\n\nStart over\nHow it works\n\nPhotos are processed in memory and never stored. Start over clears them.",
+  "after_start_over": "Strokeprint\n\nCheck a handwritten signature against three of the same person's.\n\n1\nThree reference signatures\n\nSign three times on blank paper with the same pen, then photograph each signature so it fills most of the frame.\n\nReference 1\nTap to take a photo\nReference 2\nTap to take a photo\nReference 3\nTap to take a photo\n\n2\nSignature to check\n\nAdd three references that match each other first.\n\nStart over\nHow it works\n\nPhotos are processed in memory and never stored. Start over clears them."
+ },
+ "aria_snapshot_empty": "- banner:\n  - heading \"Strokeprint\" [level=1]\n  - paragraph: Check a handwritten signature against three of the same person's.\n- main:\n  - alert\n  - region \"Three reference signatures\":\n    - heading \"Three reference signatures\" [level=2]\n    - paragraph: Sign three times on blank paper with the same pen, then photograph each signature so it fills most of the frame.\n    - text: Reference 1 Tap to take a photo\n    - button \"Reference 1 Tap to take a photo\"\n    - text: Reference 2 Tap to take a photo\n    - button \"Reference 2 Tap to take a photo\"\n    - text: Reference 3 Tap to take a photo\n    - button \"Reference 3 Tap to take a photo\"\n    - status\n  - region \"Signature to check\":\n    - heading \"Signature to check\" [level=2]\n    - paragraph: Add three references that match each other first.\n- contentinfo:\n  - button \"Start over\"\n  - group: How it works\n  - paragraph: Photos are processed in memory and never stored. Start over clears them.\n- status",
+ "tab_order": [
+  "input[file] \"Reference 1\nTap to take a photo\"",
+  "input[file] \"Reference 2\nTap to take a photo\"",
+  "input[file] \"Reference 3\nTap to take a photo\"",
+  "button[button] \"Start over\"",
+  "summary \"How it works\"",
+  "body",
+  "input[file] \"Reference 1\nTap to take a photo\"",
+  "input[file] \"Reference 2\nTap to take a photo\""
+ ],
+ "page_errors": []
+}

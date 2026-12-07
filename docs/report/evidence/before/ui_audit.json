@@ -1,0 +1,176 @@
+{
+ "axe": {
+  "empty": [
+   {
+    "id": "landmark-one-main",
+    "impact": "moderate",
+    "help": "Document should have one main landmark",
+    "tags": [],
+    "nodes": [
+     [
+      "html"
+     ]
+    ]
+   },
+   {
+    "id": "region",
+    "impact": "moderate",
+    "help": "All page content should be contained by landmarks",
+    "tags": [],
+    "nodes": [
+     [
+      "h1"
+     ],
+     [
+      "p:nth-child(2)"
+     ],
+     [
+      "label[data-slot=\"1\"] > span"
+     ],
+     [
+      "label[data-slot=\"2\"] > span"
+     ],
+     [
+      "label[data-slot=\"3\"] > span"
+     ],
+     [
+      "#reset"
+     ]
+    ]
+   }
+  ],
+  "references": [
+   {
+    "id": "landmark-one-main",
+    "impact": "moderate",
+    "help": "Document should have one main landmark",
+    "tags": [],
+    "nodes": [
+     [
+      "html"
+     ]
+    ]
+   },
+   {
+    "id": "region",
+    "impact": "moderate",
+    "help": "All page content should be contained by landmarks",
+    "tags": [],
+    "nodes": [
+     [
+      "h1"
+     ],
+     [
+      "p:nth-child(2)"
+     ],
+     [
+      "label[data-slot=\"1\"] > span"
+     ],
+     [
+      "img[alt=\"Cleaned reference 1\"]"
+     ],
+     [
+      "label[data-slot=\"2\"] > span"
+     ],
+     [
+      "img[alt=\"Cleaned reference 2\"]"
+     ],
+     [
+      "label[data-slot=\"3\"] > span"
+     ],
+     [
+      "img[alt=\"Cleaned reference 3\"]"
+     ],
+     [
+      "#status"
+     ],
+     [
+      "#check"
+     ],
+     [
+      "#reset"
+     ]
+    ]
+   }
+  ],
+  "verdict": [
+   {
+    "id": "landmark-one-main",
+    "impact": "moderate",
+    "help": "Document should have one main landmark",
+    "tags": [],
+    "nodes": [
+     [
+      "html"
+     ]
+    ]
+   },
+   {
+    "id": "region",
+    "impact": "moderate",
+    "help": "All page content should be contained by landmarks",
+    "tags": [],
+    "nodes": [
+     [
+      "h1"
+     ],
+     [
+      "p:nth-child(2)"
+     ],
+     [
+      "label[data-slot=\"1\"] > span"
+     ],
+     [
+      "img[alt=\"Cleaned reference 1\"]"
+     ],
+     [
+      "label[data-slot=\"2\"] > span"
+     ],
+     [
+      "img[alt=\"Cleaned reference 2\"]"
+     ],
+     [
+      "label[data-slot=\"3\"] > span"
+     ],
+     [
+      "img[alt=\"Cleaned reference 3\"]"
+     ],
+     [
+      "#status"
+     ],
+     [
+      "#check"
+     ],
+     [
+      "#result"
+     ],
+     [
+      "#reset"
+     ]
+    ]
+   }
+  ]
+ },
+ "states": {
+  "empty": "Signature check\n\nSign three times on blank paper and photograph each signature.\n\nReference 1\nReference 2\nReference 3\n\nStart over",
+  "references": "Signature check\n\nSign three times on blank paper and photograph each signature.\n\nReference 1\nReference 2\nReference 3\n\nThe references are good.\n\nCheck a signature\nStart over",
+  "query_same_hand": "Same signature",
+  "query_other_hand": "Different signature",
+  "query_other_name": "Not sure. Sign again and take a new photo.",
+  "reference_problem": "Signature check\n\nSign three times on blank paper and photograph each signature.\n\nReference 1\n\nReference 1 shows no signature. Photograph the signature on blank paper.\n\nReference 2\nReference 3\n\nStart over",
+  "unprocessable_photo": "Signature check\n\nSign three times on blank paper and photograph each signature.\n\nReference 1\n\nReference 1 shows no signature. Photograph the signature on blank paper.\n\nReference 2\nReference 3\n\nCould not reach the Mac. Check that both are on the same Wi-Fi and try again.\n\nStart over",
+  "after_start_over": "Signature check\n\nSign three times on blank paper and photograph each signature.\n\nReference 1\nReference 2\nReference 3\n\nStart over"
+ },
+ "aria_snapshot_empty": "- heading \"Signature check\" [level=1]\n- paragraph: Sign three times on blank paper and photograph each signature.\n- text: Reference 1 - tap to take a photo Reference 2 - tap to take a photo Reference 3 - tap to take a photo\n- paragraph\n- link \"Start over\":\n  - /url: \"#\"",
+ "tab_order": [
+  "a \"Start over\"",
+  "body",
+  "a \"Start over\"",
+  "a \"Start over\"",
+  "body",
+  "a \"Start over\"",
+  "a \"Start over\"",
+  "body"
+ ],
+ "page_errors": []
+}

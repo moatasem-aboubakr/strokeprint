@@ -1,0 +1,12 @@
+{
+ "224x448": {
+  "preprocess_hash_before": "e74745421b1d2a60",
+  "preprocess_hash_after": "721a2ebbef9a1413",
+  "canonical_images_compared": 29552,
+  "canonical_images_changed": 0,
+  "only_before": 212,
+  "only_after": 0,
+  "changed": [],
+  "measurements_changed": null
+ }
+}

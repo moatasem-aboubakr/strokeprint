@@ -1,0 +1,23 @@
+{
+ "files": 30829,
+ "unique_images": 29764,
+ "byte_identical_groups": 997,
+ "byte_identical_groups_by_dataset_and_kind": {
+  "bhsig_bengali genuine": 366,
+  "bhsig_bengali skilled": 565,
+  "bhsig_hindi genuine": 8,
+  "bhsig_hindi skilled": 21,
+  "sohi genuine": 22,
+  "sohi skilled": 3,
+  "utsig genuine": 2,
+  "utsig opposite_hand": 1,
+  "utsig skilled": 9
+ },
+ "label_conflicts": [
+  [
+   "data/raw/utsig/UTSig/Forgery/Opposite Hand/15/3.tif",
+   "data/raw/utsig/UTSig/Genuine/15/24.tif"
+  ]
+ ],
+ "kept": 29763
+}

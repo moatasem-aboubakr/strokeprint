@@ -1,0 +1,51 @@
+{
+ "args": {
+  "name": "baselineB_signet_contrastive",
+  "backbone": "signet",
+  "loss": "contrastive",
+  "margin": 1.0,
+  "epochs": 2,
+  "steps_per_epoch": 100,
+  "frozen_steps": 150,
+  "writers_per_batch": 8,
+  "per_writer": 2,
+  "lr": 0.0001,
+  "seed": 0,
+  "workers": 4
+ },
+ "epochs": [
+  {
+   "epoch": 0,
+   "step": 100,
+   "loss": 0.5067631548643112,
+   "active_fraction": 1.0,
+   "images_per_second": 19.29901248831365,
+   "selection_gar_at_1pct": 0.05244603962483355,
+   "pooled_eer_skilled": 0.38500865465028083,
+   "datasets": {
+    "bhsig_bengali": 0.354,
+    "bhsig_hindi": 0.2904,
+    "cedar": 0.3321,
+    "sigcomp_dutch": 0.314,
+    "utsig": 0.3185
+   }
+  },
+  {
+   "epoch": 1,
+   "step": 200,
+   "loss": 0.4901254284381866,
+   "active_fraction": 1.0,
+   "images_per_second": 13.12421918842117,
+   "selection_gar_at_1pct": 0.0727175520300054,
+   "pooled_eer_skilled": 0.35455302855134196,
+   "datasets": {
+    "bhsig_bengali": 0.2209,
+    "bhsig_hindi": 0.3035,
+    "cedar": 0.2858,
+    "sigcomp_dutch": 0.3566,
+    "utsig": 0.3458
+   }
+  }
+ ],
+ "best": 0.0727175520300054
+}

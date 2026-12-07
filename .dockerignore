@@ -1,0 +1,8 @@
+# Only what the image needs. data/ holds other people's signatures and weights/ the model:
+# neither may ever enter a build context.
+*
+!pyproject.toml
+!uv.lock
+!strokeprint/
+strokeprint/**/__pycache__
+strokeprint/**/.DS_Store

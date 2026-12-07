@@ -1,0 +1,115 @@
+{
+ "args": {
+  "name": "signet_s_triplet_s0",
+  "backbone": "signet_s",
+  "loss": "triplet",
+  "margin": 0.2,
+  "epochs": 6,
+  "steps_per_epoch": 250,
+  "frozen_steps": 150,
+  "writers_per_batch": 8,
+  "per_writer": 3,
+  "lr": 0.001,
+  "seed": 0,
+  "workers": 8
+ },
+ "epochs": [
+  {
+   "epoch": 0,
+   "step": 250,
+   "loss": 0.12071150004863739,
+   "active_fraction": 0.07914074095338583,
+   "images_per_second": 95.1719560793989,
+   "selection_gar_at_1pct": 0.12142292893713286,
+   "pooled_eer_skilled": 0.2645842382359064,
+   "datasets": {
+    "bhsig_bengali": 0.2584,
+    "bhsig_hindi": 0.1841,
+    "cedar": 0.2648,
+    "sigcomp_dutch": 0.3049,
+    "utsig": 0.3154
+   }
+  },
+  {
+   "epoch": 1,
+   "step": 500,
+   "loss": 0.13671865901350974,
+   "active_fraction": 0.04144444445893168,
+   "images_per_second": 96.80505435564777,
+   "selection_gar_at_1pct": 0.11319595005054904,
+   "pooled_eer_skilled": 0.2954559934623715,
+   "datasets": {
+    "bhsig_bengali": 0.282,
+    "bhsig_hindi": 0.2433,
+    "cedar": 0.2069,
+    "sigcomp_dutch": 0.3226,
+    "utsig": 0.3098
+   }
+  },
+  {
+   "epoch": 2,
+   "step": 750,
+   "loss": 0.12412094536423683,
+   "active_fraction": 0.02613888900540769,
+   "images_per_second": 140.15503757542896,
+   "selection_gar_at_1pct": 0.18480129714864613,
+   "pooled_eer_skilled": 0.23822040149221585,
+   "datasets": {
+    "bhsig_bengali": 0.1765,
+    "bhsig_hindi": 0.1363,
+    "cedar": 0.1982,
+    "sigcomp_dutch": 0.2766,
+    "utsig": 0.308
+   }
+  },
+  {
+   "epoch": 3,
+   "step": 1000,
+   "loss": 0.11298026725649833,
+   "active_fraction": 0.017303703686455264,
+   "images_per_second": 142.57606192992955,
+   "selection_gar_at_1pct": 0.2017684433997831,
+   "pooled_eer_skilled": 0.22027048393289206,
+   "datasets": {
+    "bhsig_bengali": 0.1969,
+    "bhsig_hindi": 0.1419,
+    "cedar": 0.1827,
+    "sigcomp_dutch": 0.2709,
+    "utsig": 0.2877
+   }
+  },
+  {
+   "epoch": 4,
+   "step": 1250,
+   "loss": 0.10415124236419797,
+   "active_fraction": 0.010896296323277056,
+   "images_per_second": 138.69405604590378,
+   "selection_gar_at_1pct": 0.16276710170852562,
+   "pooled_eer_skilled": 0.19445175869840975,
+   "datasets": {
+    "bhsig_bengali": 0.1561,
+    "bhsig_hindi": 0.1241,
+    "cedar": 0.1659,
+    "sigcomp_dutch": 0.2615,
+    "utsig": 0.2784
+   }
+  },
+  {
+   "epoch": 5,
+   "step": 1500,
+   "loss": 0.09978134635835886,
+   "active_fraction": 0.009020370380952955,
+   "images_per_second": 141.06243481811163,
+   "selection_gar_at_1pct": 0.16971545480945296,
+   "pooled_eer_skilled": 0.20184339909138777,
+   "datasets": {
+    "bhsig_bengali": 0.1608,
+    "bhsig_hindi": 0.1275,
+    "cedar": 0.1685,
+    "sigcomp_dutch": 0.2617,
+    "utsig": 0.2931
+   }
+  }
+ ],
+ "best": 0.2017684433997831
+}

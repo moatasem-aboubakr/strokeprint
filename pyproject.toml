@@ -1,0 +1,47 @@
+[project]
+name = "strokeprint"
+version = "0.2.0"
+description = "Signature verification from phone photos: compares a signature with three references and answers Same, Different or Not sure."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.9",
+    "torchvision>=0.24",
+    "numpy>=2.0",
+    "opencv-python-headless>=4.10",
+    "pillow>=11.0",
+    "pillow-heif>=0.20",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "playwright>=1.65.3",
+    "httpx2>=2.18.0",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["strokeprint"]
+
+# Linux (the Docker image and CI) has no Apple GPU: take the CPU-only builds of torch and
+# torchvision instead of PyPI's, which bundle several GB of CUDA libraries.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -1,0 +1,234 @@
+{
+ "counts": {
+  "cedar": {
+   "skilled": 1316,
+   "genuine": 1320
+  },
+  "bhsig_bengali": {
+   "skilled": 2414,
+   "genuine": 1974
+  },
+  "bhsig_hindi": {
+   "skilled": 4702,
+   "genuine": 3740
+  },
+  "utsig": {
+   "opposite_hand": 344,
+   "skilled": 4128,
+   "skilled_single_forger": 689,
+   "genuine": 3102
+  },
+  "sohi": {
+   "skilled": 1962,
+   "genuine": 1928
+  },
+  "sigcomp_dutch": {
+   "skilled": 639,
+   "genuine": 1294
+  }
+ },
+ "writers": {
+  "cedar": 55,
+  "bhsig_bengali": 100,
+  "bhsig_hindi": 160,
+  "utsig": 115,
+  "sohi": 123,
+  "sigcomp_dutch": 54
+ },
+ "failed": {},
+ "transparency": {
+  "cedar": {
+   "with_alpha": 144,
+   "see_through": 0
+  },
+  "sohi": {
+   "with_alpha": 1,
+   "see_through": 0
+  }
+ },
+ "near_duplicate_pairs_across_writers": [
+  {
+   "a": "data/raw/utsig/UTSig/Forgery/Simple/86/43.tif",
+   "b": "data/raw/utsig/UTSig/Forgery/Simple/87/13.tif",
+   "distance": 0
+  }
+ ],
+ "raw_size_min_median_max": {
+  "cedar": {
+   "height": [
+    145,
+    342,
+    816
+   ],
+   "width": [
+    264,
+    576,
+    888
+   ],
+   "stroke_width_px": [
+    5.23,
+    6.49,
+    8.51
+   ],
+   "ink_touches_edge": 751
+  },
+  "bhsig_bengali": {
+   "height": [
+    233,
+    279,
+    305
+   ],
+   "width": [
+    898,
+    992,
+    1083
+   ],
+   "stroke_width_px": [
+    4.58,
+    6.24,
+    9.91
+   ],
+   "ink_touches_edge": 0
+  },
+  "bhsig_hindi": {
+   "height": [
+    229,
+    283,
+    435
+   ],
+   "width": [
+    843,
+    979,
+    1329
+   ],
+   "stroke_width_px": [
+    5.12,
+    7.1,
+    9.12
+   ],
+   "ink_touches_edge": 0
+  },
+  "utsig": {
+   "height": [
+    134,
+    674,
+    1627
+   ],
+   "width": [
+    284,
+    1003,
+    2422
+   ],
+   "stroke_width_px": [
+    6.22,
+    10.74,
+    21.32
+   ],
+   "ink_touches_edge": 6615
+  },
+  "sohi": {
+   "height": [
+    414,
+    560,
+    612
+   ],
+   "width": [
+    1482,
+    1928,
+    2028
+   ],
+   "stroke_width_px": [
+    6.13,
+    10.35,
+    18.14
+   ],
+   "ink_touches_edge": 119
+  },
+  "sigcomp_dutch": {
+   "height": [
+    90,
+    270,
+    778
+   ],
+   "width": [
+    251,
+    650,
+    1372
+   ],
+   "stroke_width_px": [
+    6.69,
+    8.44,
+    14.18
+   ],
+   "ink_touches_edge": 1056
+  }
+ },
+ "shortcut_probe_auc": {
+  "cedar": {
+   "raw_width": 0.46,
+   "raw_height": 0.541,
+   "raw_aspect": 0.433,
+   "box_long_side_px": 0.503,
+   "ink_fraction": 0.438,
+   "stroke_width_canvas_px": 0.481,
+   "contrast_to_noise": 0.236,
+   "sharpness": 0.531,
+   "mean_ink": 0.459
+  },
+  "bhsig_bengali": {
+   "raw_width": 0.743,
+   "raw_height": 0.844,
+   "raw_aspect": 0.627,
+   "box_long_side_px": 0.435,
+   "ink_fraction": 0.4,
+   "stroke_width_canvas_px": 0.552,
+   "contrast_to_noise": 0.313,
+   "sharpness": 0.418,
+   "mean_ink": 0.515
+  },
+  "bhsig_hindi": {
+   "raw_width": 0.542,
+   "raw_height": 0.69,
+   "raw_aspect": 0.424,
+   "box_long_side_px": 0.329,
+   "ink_fraction": 0.267,
+   "stroke_width_canvas_px": 0.621,
+   "contrast_to_noise": 0.394,
+   "sharpness": 0.317,
+   "mean_ink": 0.558
+  },
+  "utsig": {
+   "raw_width": 0.41,
+   "raw_height": 0.366,
+   "raw_aspect": 0.528,
+   "box_long_side_px": 0.416,
+   "ink_fraction": 0.628,
+   "stroke_width_canvas_px": 0.628,
+   "contrast_to_noise": 0.455,
+   "sharpness": 0.441,
+   "mean_ink": 0.622
+  },
+  "sohi": {
+   "raw_width": 0.561,
+   "raw_height": 0.458,
+   "raw_aspect": 0.623,
+   "box_long_side_px": 0.588,
+   "ink_fraction": 0.594,
+   "stroke_width_canvas_px": 0.444,
+   "contrast_to_noise": 0.427,
+   "sharpness": 0.563,
+   "mean_ink": 0.45
+  },
+  "sigcomp_dutch": {
+   "raw_width": 0.496,
+   "raw_height": 0.553,
+   "raw_aspect": 0.433,
+   "box_long_side_px": 0.496,
+   "ink_fraction": 0.53,
+   "stroke_width_canvas_px": 0.533,
+   "contrast_to_noise": 0.525,
+   "sharpness": 0.7,
+   "mean_ink": 0.551
+  }
+ }
+}

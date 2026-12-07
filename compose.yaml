@@ -1,0 +1,22 @@
+# docker compose up --build serves the app on http://127.0.0.1:8000 from a CPU-calibrated
+# bundle in ./weights-cpu (docs/deployment.md). Nothing is written inside the container.
+# The port is bound to this machine only: a public deployment goes through a TLS proxy.
+services:
+  strokeprint:
+    build: .
+    image: strokeprint
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./weights-cpu:/app/weights:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # One photo is processed at a time; a 100 MP decode peaks near 1 GB on top of the model.
+    mem_limit: 3g
+    cpus: 4
+    restart: unless-stopped
