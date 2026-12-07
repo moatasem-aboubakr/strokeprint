@@ -991,7 +991,7 @@ service stores no data), so its weight is removed and the others are normalized 
 | Accessibility | 2% | 82 | Keyboard flow, live regions, 0 axe violations | No manual screen-reader test |
 | SaaS business functionality | 3% | 15 | Documented API, health, sessions | No accounts or billing, by decision (licence) |
 | Privacy | 2% | 85 | Nothing stored, no personal data in logs | No legal review |
-| Deployment readiness | 3% | 75 | Container, Compose hardening, CI, guide | TLS proxy not bundled; CI first run happens on publication |
+| Deployment readiness | 3% | 78 | Container, Compose hardening, guide; CI passed on its first run on GitHub (lint, tests, audit, x86-64 image build) | TLS proxy not bundled |
 | Maintainability | 4% | 85 | Docs, engineering record, contributing guide | |
 | Database integrity | 4% | n/a | No database | |
 | **Overall (normalized)** | | **76** | | |
@@ -1056,7 +1056,7 @@ retrain on commercially licensed data, evaluate on phone photos from consenting 
 legal review of the personal-data position.
 
 Release gates: no unresolved Critical or High issue (met); critical journeys pass (met, end to end
-in Chrome); tests pass (met, 109); builds succeed (met, Docker image builds and runs healthy);
+in Chrome); tests pass (met, 109 locally; CI green on GitHub); builds succeed (met, the image builds for arm64 and x86-64 and runs healthy);
 ML results reproducible (met, byte-identical inputs and thresholds); visitor isolation verified
 (met, session tests); sensitive data protected (met: nothing stored, no personal data in logs);
 monitoring, backup and recovery (partly met: health checks and restart policy, no external
