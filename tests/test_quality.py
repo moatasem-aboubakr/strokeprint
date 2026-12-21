@@ -93,27 +93,16 @@ def unit_vectors(gram):
     return list(np.linalg.cholesky(np.array(gram)).astype(np.float32))
 
 
-def test_verdict_uses_the_calibrated_rule_beta_and_chosen_operating_point():
+def test_verdict_uses_agreement_adjustment_and_calibrated_thresholds():
     # References agree at 0.6 with each other; the query is 0.70, 0.65 and 0.60 from them.
     *refs, query = unit_vectors(
         [[1, 0.6, 0.6, 0.7], [0.6, 1, 0.6, 0.65], [0.6, 0.6, 1, 0.6], [0.7, 0.65, 0.6, 1]]
     )
     verifier = Verifier.__new__(Verifier)
-    verifier.settings = {
-        "rule": "mean",
-        "beta": 0.5,
-        "chosen_far": "0.02",
-        "operating_points": {
-            "0.01": {"t_accept": 0.9, "t_reject": 0.36},
-            "0.02": {"t_accept": 0.4, "t_reject": 0.2},
-        },
-    }
-    # mean 0.65 minus half of the agreement 0.6: 0.35, between t_reject and t_accept at 2%.
+    verifier.settings = {"thresholds": {"t_accept": 0.4, "t_reject": 0.2}}
     assert verifier.score(refs, query) == pytest.approx(0.35, abs=1e-6)
     assert verifier.verdict(refs, query) == "not_sure"
-    # Ignoring beta (0.65) or taking the max rule (0.40) would answer "same"; the 1% point
-    # would answer "different".
-    verifier.settings["beta"] = 0.0
+    verifier.settings["thresholds"]["t_accept"] = 0.3
     assert verifier.verdict(refs, query) == "same"
-    verifier.settings |= {"beta": 0.5, "chosen_far": "0.01"}
+    verifier.settings["thresholds"] = {"t_accept": 0.9, "t_reject": 0.36}
     assert verifier.verdict(refs, query) == "different"

@@ -410,7 +410,7 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     if not THRESHOLDS.exists():
-        raise SystemExit(f"No model: {THRESHOLDS} is missing. See docs/deployment.md.")
+        raise SystemExit(f"No model: {THRESHOLDS} is missing. See README.md.")
     # Each connection holds a file descriptor, and one that never finishes sending its request
     # is never closed. macOS allows 256 by default, which a few hundred such connections use up.
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)

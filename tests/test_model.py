@@ -3,13 +3,12 @@ import itertools
 import pytest
 import torch
 
-from strokeprint.losses import triplet_mask
 from strokeprint.model import EmbeddingNet
-from strokeprint.train import WriterBatches
+from strokeprint.train import WriterBatches, ranking_loss, triplet_mask
 
 
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs mps")
-@pytest.mark.parametrize("backbone", ["resnet18", "signet_s"])
+@pytest.mark.parametrize("backbone", ["resnet18", "resnet34"])
 def test_cpu_and_mps_give_the_same_embeddings(backbone):
     torch.manual_seed(0)
     net = EmbeddingNet(backbone, pretrained=False).eval()
@@ -84,3 +83,22 @@ def test_bundle_rejects_device_mismatch(tmp_path):
     }
     with pytest.raises(RuntimeError, match="mps"):
         verify.check_bundle(settings, path, "mps")
+
+
+def test_ranking_penalizes_an_impostor_closer_than_the_genuine_pair():
+    writers = torch.tensor([1, 1, 1])
+    genuine = torch.tensor([True, True, False])
+    good = torch.tensor([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]], requires_grad=True)
+    loss = ranking_loss(good, writers, genuine)
+    assert loss < ranking_loss(good[[0, 2, 1]], writers, genuine)
+    loss.backward()
+    assert torch.isfinite(good.grad).all()
+
+
+def test_calibration_cannot_mix_a_model_and_another_split(tmp_path):
+    from strokeprint.model import load
+
+    path = tmp_path / "model.pth"
+    torch.save({"inputs": {"splits.json": "training"}}, path)
+    with pytest.raises(ValueError, match="splits changed"):
+        load(path, "cpu", {"splits.json": "different"})

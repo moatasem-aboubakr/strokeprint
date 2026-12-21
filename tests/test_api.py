@@ -104,7 +104,7 @@ def test_unreadable_upload_and_check_without_references(client):
 def test_each_verdict_is_reachable(client, writers):
     rows, val = writers
     verifier = server.verifier()
-    point = verifier.settings["operating_points"][verifier.settings["chosen_far"]]
+    point = verifier.settings["thresholds"]
     wanted = {"same", "different", "not_sure"}
     seen = {}
     for t in val:
@@ -114,7 +114,9 @@ def test_each_verdict_is_reachable(client, writers):
             continue
         session = server.state["sessions"][client.headers["X-Session"]]
         embeddings = [r.embedding for r in session.references]
-        for i in t["genuine"][3:] + t["skilled"] + t["random"]:
+        for i in (
+            [j for j in t["genuine"] if j not in t["references"][0]] + t["skilled"] + t["random"]
+        ):
             photo = verifier.photo(decode(Path(rows[i]["path"])))
             if photo.problem:
                 continue
@@ -160,14 +162,9 @@ def test_app_and_cache_give_identical_canonical_bytes():
 
 
 def test_app_verdicts_on_validation_writers_give_the_outcome_shares_calibration_reported():
-    """The app's agreement check, score rule, beta and chosen thresholds, applied to every
-    validation trial, reproduce results/calibration/calibration.json. A different rule, beta, operating
-    point or agreement limit in the app moves these shares by far more than the tolerance,
-    which allows the few trials that rounding in batched against single products can move."""
+    """Compare single-photo inference to the batched validation rates saved in the bundle."""
     verifier = server.verifier()
-    report = json.loads((data.RESULTS / "calibration" / "calibration.json").read_text())
-    assert report["settings"] == verifier.settings
-    point = report["operating_points"][verifier.settings["chosen_far"]]
+    point = verifier.settings["validation"]
     trials = {w: t for w, t in json.loads(data.TRIALS.read_text()).items() if t["split"] == "val"}
     rows = data.read_manifest()
     needed = sorted(
@@ -193,6 +190,6 @@ def test_app_verdicts_on_validation_writers_give_the_outcome_shares_calibration_
     for kind in ("genuine", "skilled", "random"):
         here = kinds == kind
         weights = evaluate.group_weights(groups[here])
-        for outcome, share in point[f"{kind}_outcomes"].items():
+        for outcome, share in point[kind].items():
             measured = np.average(verdicts[here] == outcome, weights=weights)
             assert measured == pytest.approx(share, abs=1e-3), (kind, outcome)

@@ -29,8 +29,6 @@ def app_model(tmp_path_factory) -> Verifier:
         "weights_hash": file_hash(folder / "model.pth"),
         "preprocess_hash": preprocess_hash(),
         "device": "cpu",
-        "rule": "mean",
-        "beta": 0.5,
         "agreement_limit": 0.0,
         "copy_limit": 0.9999,
         "photo_limits": {
@@ -39,8 +37,7 @@ def app_model(tmp_path_factory) -> Verifier:
             "min_contrast_to_noise": 0.0,
             "max_outline": 0.5,
         },
-        "chosen_far": "stand-in",
-        "operating_points": {"stand-in": {"t_accept": 0.45, "t_reject": 0.0}},
+        "thresholds": {"t_accept": 0.45, "t_reject": 0.0},
     }
     (folder / "thresholds.json").write_text(json.dumps(stand_in))
     server.state["verifier"] = Verifier(folder / "model.pth", folder / "thresholds.json")

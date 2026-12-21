@@ -55,7 +55,7 @@ def load_cache_index(canvas: tuple[int, int] = pre.CANVAS) -> dict:
     if index["preprocess"] != preprocess_hash():
         raise RuntimeError(
             f"{cache_dir(canvas)} was built by a different preprocess.py; rebuild it with "
-            "python -m strokeprint.data cache"
+            "python -m strokeprint.data"
         )
     return index
 

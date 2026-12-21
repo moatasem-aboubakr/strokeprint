@@ -28,16 +28,10 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
-def score_query(references: np.ndarray, query: np.ndarray, rule: str, beta: float) -> float:
-    """One query against its references, as the app scores it; matches `score_trials`."""
-    sims = references @ query
-    agreement = float((references @ references.T)[np.triu_indices(len(references), 1)].mean())
-    if rule == "prototype":
-        centre = references.mean(axis=0)
-        value = float(query @ centre / np.linalg.norm(centre))
-    else:
-        value = float(getattr(np, rule)(sims))
-    return value - beta * agreement
+def scores(references: np.ndarray, queries: np.ndarray) -> np.ndarray:
+    """Mean query similarity, adjusted for the consistency of the three references."""
+    pairs = (references @ references.T)[np.triu_indices(len(references), 1)]
+    return (queries @ references.T).mean(axis=-1).astype(float) - 0.5 * float(pairs.mean())
 
 
 def check_bundle(settings: dict, weights: Path, device: str) -> None:
@@ -81,13 +75,11 @@ class Verifier:
         return quality.agreement(np.stack(references), *limits)
 
     def score(self, references: list[np.ndarray], query: np.ndarray) -> float:
-        return score_query(
-            np.stack(references), query, self.settings["rule"], self.settings["beta"]
-        )
+        return float(scores(np.stack(references), query))
 
     def verdict(self, references: list[np.ndarray], query: np.ndarray) -> str:
         """Return "same", "different" or "not_sure" from the calibrated thresholds."""
-        point = self.settings["operating_points"][self.settings["chosen_far"]]
+        point = self.settings["thresholds"]
         s = self.score(references, query)
         if s >= point["t_accept"]:
             return "same"

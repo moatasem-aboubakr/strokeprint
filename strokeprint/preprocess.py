@@ -39,10 +39,7 @@ SPECK_AREA = 0.3
 # Small components farther than this many stroke widths from the main ink are dropped.
 STRAY_DISTANCE = 4.0
 STRAY_AREA = 3.0
-# The search for stray marks reaches at most STRAY_DISTANCE times this stroke width. No image
-# in the six datasets has strokes wider than 21.3 px after shrinking (results/audit.json), so
-# none of them is affected; without a cap, an upload of thick bars made the dilation below run
-# for over a minute.
+# Cap the dilation cost even for unusually thick marks.
 MAX_STRAY_WIDTH = 22.0
 MARGIN = 0.03
 
@@ -174,9 +171,7 @@ def preprocess(rgb: np.ndarray, canvas: tuple[int, int] = CANVAS) -> Canonical:
     h, w = mask.shape
     ink_values = darkness[mask]
     level = float(np.percentile(ink_values, 95))
-    # The canonical image is the ink mask, not the ink's grey level: in the public datasets
-    # mean ink grey separated genuine from forged by pen and scanner (docs/experiments.md, Data),
-    # and in phone photos it follows the lighting. Area resampling keeps the edges smooth.
+    # The mask discards intensity differences due to pen, scanner and lighting.
     box = mask[top:bottom, left:right].astype(np.float32)
     canonical = _fit(box, canvas)
     scale = canonical.shape[1] * (1 - 2 * MARGIN) / max(box.shape[1], 1)

@@ -23,8 +23,8 @@ jobs:
         with:
           version: "0.11.28"
       - run: uv sync --frozen --python 3.12
-      - run: uv run ruff format --check strokeprint tests tools
-      - run: uv run ruff check strokeprint tests tools
+      - run: uv run ruff format --check strokeprint tests
+      - run: uv run ruff check strokeprint tests
       - run: uv run pytest
       - run: uv audit --frozen
 

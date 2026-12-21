@@ -1,5 +1,5 @@
 # docker compose up --build serves the app on http://127.0.0.1:8000 from a CPU-calibrated
-# bundle in ./weights-cpu (docs/deployment.md). Nothing is written inside the container.
+# bundle in ./weights (README.md). Nothing is written inside the container.
 # The port is bound to this machine only: a public deployment goes through a TLS proxy.
 services:
   strokeprint:
@@ -8,7 +8,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
-      - ./weights-cpu:/app/weights:ro
+      - ./weights:/app/weights:ro
     read_only: true
     tmpfs:
       - /tmp

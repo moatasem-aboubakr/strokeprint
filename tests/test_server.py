@@ -153,7 +153,6 @@ def test_an_image_with_too_many_pixels_is_refused_before_decoding(client):
 
 
 def test_an_image_thousands_of_times_taller_than_wide_gets_an_answer(client):
-    # It crashed preprocessing before the release hardening (docs/experiments.md).
     tall = cv2.imencode(".png", np.zeros((5000, 1), np.uint8))[1].tobytes()
     reply = client.post("/api/reference/1", content=tall).json()
     assert (

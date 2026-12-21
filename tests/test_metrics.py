@@ -9,10 +9,8 @@ from strokeprint.metrics import (
     acceptance,
     bootstrap,
     eer,
-    paired_bootstrap,
     three_outcomes,
     threshold_at_far,
-    upper_bound,
     weighted_quantile,
 )
 
@@ -78,7 +76,7 @@ def test_three_outcomes_shares_sum_to_one():
 
 def test_three_outcomes_refuses_crossed_thresholds():
     scores = np.random.default_rng(0).normal(size=1000)
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError):
         three_outcomes(scores, t_accept=-0.5, t_reject=0.5)
 
 
@@ -113,26 +111,9 @@ def test_bootstrap_interval_wider_for_correlated_rows():
     assert widths[0.8] > 2 * widths[0.0]
 
 
-def test_paired_bootstrap_of_identical_statistics_is_zero():
-    writer_ids, values = simulate_writers(np.random.default_rng(0), 30, 4, 0.5)
-    assert paired_bootstrap(writer_ids, mean_of(values), mean_of(values)) == (0.0, 0.0, 0.0)
-
-
-@pytest.mark.parametrize("n, expected", [(100, 0.0295), (30, 0.0950)])
-def test_upper_bound_zero_events(n, expected):
-    assert upper_bound(0, n) == pytest.approx(expected, abs=1e-4)
-    assert upper_bound(0, n) == pytest.approx(1 - 0.05 ** (1 / n), abs=1e-9)
-
-
-def test_upper_bound_inverts_binomial_cdf():
-    p = upper_bound(3, 200)
-    cdf = sum(math.comb(200, i) * p**i * (1 - p) ** (200 - i) for i in range(4))
-    assert cdf == pytest.approx(0.05, abs=1e-9)
-
-
-def test_app_scoring_matches_evaluation_scoring_for_every_rule():
-    from strokeprint.evaluate import RULES, rule_scores, score_trials
-    from strokeprint.verify import score_query
+def test_trial_scores_exclude_references_and_match_app():
+    from strokeprint.evaluate import score_trials
+    from strokeprint.verify import scores
 
     rng = np.random.default_rng(0)
     e = rng.normal(size=(5, 16))
@@ -141,11 +122,9 @@ def test_app_scoring_matches_evaluation_scoring_for_every_rule():
         "x/1": {"references": [[4, 1, 2]], "genuine": [0, 1, 2, 4], "skilled": [3], "random": []}
     }
     table = score_trials({i: e[i] for i in range(5)}, trials)
-    for rule in RULES:
-        for beta in (0.0, 0.5, 1.0):
-            scores = rule_scores(table, rule, beta)
-            for row, query in enumerate([0, 3]):
-                assert scores[row] == pytest.approx(score_query(e[[4, 1, 2]], e[query], rule, beta))
+    assert list(table["kind"]) == ["genuine", "skilled"]
+    for row, query in enumerate([0, 3]):
+        assert table["score"][row] == pytest.approx(scores(e[[4, 1, 2]], e[query]))
 
 
 def test_weighted_quantile_counts_each_value_by_its_weight():
@@ -187,16 +166,46 @@ def test_bootstrap_threshold_adds_a_margin_when_one_writer_is_easy_to_forge():
     assert bootstrap_threshold(scores, writers, groups, 0.02) > plain
 
 
-@pytest.mark.parametrize(
-    "source",
-    [[], ["--weights", "a", "--frozen", "resnet34"], ["--compare", "a", "b", "--split", "test"]],
-)
-def test_invalid_evaluation_arguments_fail_before_loading_models(source, monkeypatch):
+def test_evaluation_refuses_to_overwrite_test_results(tmp_path, monkeypatch):
     import sys
 
     from strokeprint import evaluate
 
-    monkeypatch.setattr(sys, "argv", ["evaluate", "--name", "test", *source])
-    with pytest.raises(SystemExit) as error:
+    report = tmp_path / "evaluation.json"
+    report.write_text("{}")
+    monkeypatch.setattr(sys, "argv", ["evaluate", "--bundle", str(tmp_path)])
+    with pytest.raises(SystemExit):
         evaluate.main()
-    assert error.value.code == 2
+    assert report.read_text() == "{}"
+
+
+def test_reference_filter_rejects_copies_and_outliers():
+    from strokeprint.evaluate import reference_filter
+
+    table = {"min_pair": np.array([0.2, 0.4, 0.4]), "max_pair": np.array([0.8, 0.99, 0.9])}
+    settings = {"agreement_limit": 0.4, "copy_limit": 0.9}
+    assert reference_filter(table, settings).tolist() == [False, False, True]
+
+
+def test_rates_use_only_accepted_reference_sets_but_eer_uses_all_draws():
+    from strokeprint.evaluate import summarize
+
+    table = {
+        "score": np.array([0.5, 0.2, 0.1, 0.0, 0.7, 0.1]),
+        "one_reference": np.array([0.5, 0.2, 0.1, 0.0, 0.7, 0.1]),
+        "writer": np.repeat(["a", "b"], 3),
+        "triple": np.repeat(["a:0", "b:0"], 3),
+        "min_pair": np.repeat([0.5, 0.1], 3),
+        "max_pair": np.full(6, 0.8),
+        "kind": np.tile(["genuine", "skilled", "random"], 2),
+    }
+    settings = {
+        "thresholds": {"t_reject": 0.15, "t_accept": 0.4},
+        "agreement_limit": 0.3,
+        "copy_limit": 0.99,
+    }
+    summary = summarize(table, settings)
+    assert summary["passing"] == 1
+    assert summary["genuine"]["same"] == 1
+    assert summary["skilled"]["not_sure"] == 1
+    assert summary["eer_skilled"] == 0.5

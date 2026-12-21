@@ -8,27 +8,17 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from strokeprint import data
+from strokeprint import data, verify
 from strokeprint.cache import cached_image
 from strokeprint.metrics import (
     acceptance,
     bootstrap,
     eer,
-    paired_bootstrap,
     three_outcomes,
     threshold_at_far,
-    upper_bound,
-    weighted_quantile,
 )
 
-RULES = ("mean", "max", "min", "prototype")
-# Operating points calibration chooses among for the app; 0.1% is reported as well.
-FAR_TARGETS = (0.005, 0.01, 0.02)
-REPORTED_FAR = (0.001, *FAR_TARGETS)
-# Models, checkpoints and rules are compared on genuine acceptance at this shared skilled-forgery
-# acceptance (docs/model.md, Evaluation), and normalisation strengths are tried from BETAS.
 SELECTION_FAR = 0.01
-BETAS = (0.0, 0.5, 1.0)
 EMBED_BATCH = 128
 GENUINE_REJECT = 0.02
 
@@ -44,24 +34,15 @@ def embed(net, shas: list[str], canvas, device: str) -> np.ndarray:
     return np.concatenate(out)
 
 
-def score_trials(
-    embeddings: dict[int, np.ndarray], trials: dict, single_forger: frozenset = frozenset()
-) -> dict:
-    """Score every query of every reference draw with every combination rule.
-
-    Returns flat arrays: writer, dataset, group, query kind, query (manifest row), whether a
-    skilled query is by UTSig's shared forger, draw, reference agreement (mean pairwise cosine
-    of the three references) and its minimum, one-reference score, and one score per rule.
-    """
+def score_trials(embeddings: dict[int, np.ndarray], trials: dict) -> dict:
+    """Reuse each embedding across reference draws. Never score a reference as a query."""
     table = defaultdict(list)
     for writer, t in trials.items():
         dataset = writer.split("/")[0]
         for draw, refs in enumerate(t["references"]):
             r = np.stack([embeddings[i] for i in refs])
             pairs = (r @ r.T)[np.triu_indices(len(refs), 1)]
-            agreement, min_pair = float(pairs.mean()), float(pairs.min())
-            centre = r.mean(axis=0)
-            centre /= np.linalg.norm(centre)
+            min_pair = float(pairs.min())
             queries = {
                 "genuine": [i for i in t["genuine"] if i not in refs],
                 "skilled": t["skilled"],
@@ -71,28 +52,17 @@ def score_trials(
                 if not indices:
                     continue
                 q = np.stack([embeddings[i] for i in indices])
-                s = q @ r.T
                 n = len(indices)
                 table["writer"] += [writer] * n
                 table["dataset"] += [dataset] * n
                 table["group"] += [data.GROUP.get(dataset, dataset)] * n
                 table["kind"] += [kind] * n
-                table["draw"] += [draw] * n
-                table["query"] += indices
-                table["single_forger"] += [i in single_forger for i in indices]
-                table["agreement"] += [agreement] * n
+                table["triple"] += [f"{writer}:{draw}"] * n
+                table["max_pair"] += [float(pairs.max())] * n
                 table["min_pair"] += [min_pair] * n
-                table["one_reference"] += list(s[:, 0])
-                table["mean"] += list(s.mean(axis=1))
-                table["max"] += list(s.max(axis=1))
-                table["min"] += list(s.min(axis=1))
-                table["prototype"] += list(q @ centre)
+                table["one_reference"] += list(q @ r[0])
+                table["score"] += list(verify.scores(r, q))
     return {k: np.array(v) for k, v in table.items()}
-
-
-def rule_scores(table: dict, rule: str, beta: float = 0.0) -> np.ndarray:
-    """Score under a combination rule, minus beta times the references' own agreement."""
-    return table[rule] - beta * table["agreement"]
 
 
 def group_weights(groups: np.ndarray) -> np.ndarray:
@@ -113,51 +83,20 @@ def shared_operating_point(table: dict, scores: np.ndarray, far: float) -> dict:
     return {"threshold": float(threshold), "genuine_acceptance": float(gar)}
 
 
-def dataset_report(table: dict, scores: np.ndarray, threshold: float) -> dict:
-    report = {}
-    for dataset in sorted(set(table["dataset"])):
-        here = table["dataset"] == dataset
-        g = scores[here & (table["kind"] == "genuine")]
-        s = scores[here & (table["kind"] == "skilled")]
-        rnd = scores[here & (table["kind"] == "random")]
-        one = table["one_reference"]
-        report[dataset] = {
-            "writers": len(set(table["writer"][here])),
-            "eer_skilled": eer(g, s)[0],
-            "eer_random": eer(g, rnd)[0],
-            "eer_skilled_one_reference": eer(
-                one[here & (table["kind"] == "genuine")], one[here & (table["kind"] == "skilled")]
-            )[0],
-            "genuine_acceptance_at_shared_threshold": acceptance(g, threshold),
-            "skilled_acceptance_at_shared_threshold": acceptance(s, threshold),
-            "random_acceptance_at_shared_threshold": acceptance(rnd, threshold),
-        }
-        shared = here & (table["kind"] == "skilled") & table["single_forger"]
-        if shared.any():
-            others = here & (table["kind"] == "skilled") & ~table["single_forger"]
-            report[dataset]["eer_skilled_without_shared_forger"] = eer(g, scores[others])[0]
-            report[dataset]["eer_skilled_shared_forger_only"] = eer(g, scores[shared])[0]
-    return report
-
-
 def validation_report(net, canvas, device: str) -> dict:
     """Selection metric on validation writers: genuine acceptance at a shared 1% threshold."""
     table = table_for(net, canvas, device, "val")
-    scores = rule_scores(table, "mean")
+    scores = table["score"]
     point = shared_operating_point(table, scores, SELECTION_FAR)
     skilled = table["kind"] == "skilled"
     genuine = table["kind"] == "genuine"
     return {
         "selection_gar_at_1pct": point["genuine_acceptance"],
         "pooled_eer_skilled": eer(scores[genuine], scores[skilled])[0],
-        "datasets": {
-            d: round(v["eer_skilled"], 4)
-            for d, v in dataset_report(table, scores, point["threshold"]).items()
-        },
     }
 
 
-def table_for(net, canvas, device: str, split: str) -> dict:
+def trial_embeddings(net, canvas, device: str, split: str) -> tuple[dict, dict]:
     trials = {w: t for w, t in json.loads(data.TRIALS.read_text()).items() if t["split"] == split}
     rows = data.read_manifest()
     splits = json.loads(data.SPLITS.read_text())
@@ -192,210 +131,91 @@ def table_for(net, canvas, device: str, split: str) -> dict:
         {i for t in trials.values() for k in ("genuine", "skilled", "random") for i in t[k]}
     )
     vectors = embed(net, [rows[i]["sha256"] for i in needed], canvas, device)
-    single = frozenset(i for i in needed if rows[i]["kind"] == "skilled_single_forger")
-    return score_trials(dict(zip(needed, vectors, strict=True)), trials, single)
+    return trials, dict(zip(needed, vectors, strict=True))
 
 
-def operating_point(table: dict, scores: np.ndarray, t_accept: float, t_reject: float) -> dict:
-    """Acceptance and outcome shares at one pair of thresholds, equal weight per dataset group,
-    with how many distinct forgery images were accepted in any reference draw."""
-    kinds = table["kind"]
-    point = {"t_accept": t_accept, "t_reject": t_reject}
-    for kind in ("genuine", "skilled", "random"):
-        mask = kinds == kind
-        weights = group_weights(table["group"][mask])
-        point[f"{kind}_acceptance"] = acceptance(scores[mask], t_accept, weights)
-        point[f"{kind}_outcomes"] = three_outcomes(scores[mask], t_accept, t_reject, weights)
-    skilled = kinds == "skilled"
-    images = set(table["query"][skilled].tolist())
-    accepted = set(table["query"][skilled & (scores >= t_accept)].tolist())
-    point["skilled_images_accepted"] = len(accepted)
-    point["skilled_images"] = len(images)
-    point["skilled_images_upper_bound"] = upper_bound(len(accepted), len(images))
-    return point
+def table_for(net, canvas, device: str, split: str) -> dict:
+    trials, vectors = trial_embeddings(net, canvas, device, split)
+    return score_trials(vectors, trials)
 
 
-def full_report(table: dict, rule: str, beta: float, frozen: dict | None = None) -> dict:
-    """Section 6 report. Per dataset: skilled and random EER with writer-bootstrap intervals,
-    one-reference EER, and at the 1% operating point genuine acceptance with its interval,
-    outcome shares and accepted forgery images. Pooled: the 0.1%, 0.5%, 1% and 2% points.
-
-    On validation writers thresholds are fitted here; on test and held-out writers they are the
-    frozen ones from calibrate.py (`frozen`), so the shares are what the app does.
-    """
-    scores = rule_scores(table, rule, beta)
-    kinds = table["kind"]
-    genuine = kinds == "genuine"
-    t_reject = weighted_quantile(
-        scores[genuine], group_weights(table["group"][genuine]), GENUINE_REJECT
+def reference_filter(table, settings):
+    return (table["min_pair"] >= settings["agreement_limit"]) & (
+        table["max_pair"] <= settings["copy_limit"]
     )
-    points = {}
-    for far in REPORTED_FAR:
-        if frozen is None:
-            t_accept = shared_operating_point(table, scores, far)["threshold"]
-            points[str(far)] = operating_point(table, scores, t_accept, min(t_reject, t_accept))
-        else:
-            f = frozen[str(far)]
-            points[str(far)] = operating_point(table, scores, f["t_accept"], f["t_reject"])
-    one = points[str(SELECTION_FAR)]
-    datasets = dataset_report(table, scores, one["t_accept"])
-    for dataset, values in datasets.items():
-        idx = np.flatnonzero(table["dataset"] == dataset)
-        sub = {k: v[idx] for k, v in table.items()}
-        sub_scores = scores[idx]
-        writers = sub["writer"]
-
-        def eer_of(rows, kind, s=sub_scores, k=sub["kind"]):
-            return eer(s[rows][k[rows] == "genuine"], s[rows][k[rows] == kind])[0]
-
-        def gar_of(rows, s=sub_scores, k=sub["kind"]):
-            return acceptance(s[rows][k[rows] == "genuine"], one["t_accept"])
-
-        for kind in ("skilled", "random"):
-            values[f"eer_{kind}_ci"] = list(bootstrap(writers, lambda r, k=kind: eer_of(r, k))[1:])
-        values["genuine_acceptance_at_1pct_ci"] = list(bootstrap(writers, gar_of)[1:])
-        values["at_1pct"] = operating_point(sub, sub_scores, one["t_accept"], one["t_reject"])
-    return {"rule": rule, "beta": beta, "operating_points": points, "datasets": datasets}
 
 
-def rule_comparison(table: dict) -> dict:
-    """Experiment 1: every combination rule and normalisation on the same reference draws."""
-    out = {}
-    for rule in RULES:
-        for beta in BETAS:
-            scores = rule_scores(table, rule, beta)
-            point = shared_operating_point(table, scores, SELECTION_FAR)
-            skilled, genuine = table["kind"] == "skilled", table["kind"] == "genuine"
-            out[f"{rule} beta={beta}"] = {
-                "gar_at_shared_1pct": point["genuine_acceptance"],
-                "pooled_eer_skilled": eer(scores[genuine], scores[skilled])[0],
-            }
-    return out
+def outcomes(table, point):
+    result = {}
+    for kind in ("genuine", "skilled", "random"):
+        here = table["kind"] == kind
+        result[kind] = three_outcomes(
+            table["score"][here], **point, weights=group_weights(table["group"][here])
+        )
+    return result
 
 
-def sanity(table: dict, net, canvas, device: str) -> dict:
-    """Checks that the harness itself works: random scores give EER about 0.5, an image scored
-    against itself gives similarity 1, and shuffling writers destroys performance."""
-    rng = np.random.default_rng(0)
-    genuine, skilled = table["kind"] == "genuine", table["kind"] == "skilled"
-    random_scores = rng.normal(size=len(table["mean"]))
-    rows = data.read_manifest()
-    trials = json.loads(data.TRIALS.read_text())
-    some = [rows[i]["sha256"] for t in list(trials.values())[:4] for i in t["genuine"][:4]]
-    a, b = embed(net, some, canvas, device), embed(net, some, canvas, device)
-    shuffled = table["mean"].copy()
-    rng.shuffle(shuffled)
-    return {
-        "random_scores_eer": eer(random_scores[genuine], random_scores[skilled])[0],
-        "self_similarity_min": float((a * b).sum(axis=1).min()),
-        "shuffled_eer": eer(shuffled[genuine], shuffled[skilled])[0],
-        "real_eer": eer(table["mean"][genuine], table["mean"][skilled])[0],
+def summarize(table, settings):
+    """Score discrimination on all draws, then apply the frozen enrollment and decision gates."""
+    scores = table["score"]
+    genuine = table["kind"] == "genuine"
+    skilled = table["kind"] == "skilled"
+    random = table["kind"] == "random"
+    passing = reference_filter(table, settings)
+    point = settings["thresholds"]
+    result = {
+        "writers": len(set(table["writer"])),
+        "triples": len(set(table["triple"])),
+        "passing": len(set(table["triple"][passing])),
+        "eer_one": eer(table["one_reference"][genuine], table["one_reference"][skilled])[0],
+        "eer_skilled": eer(scores[genuine], scores[skilled])[0],
+        "eer_random": eer(scores[genuine], scores[random])[0],
     }
-
-
-def compare(table_a: dict, table_b: dict) -> dict:
-    """Paired writer bootstrap of model A minus model B on the same trials, per rule."""
-    assert (table_a["writer"] == table_b["writer"]).all()
-    assert (table_a["query"] == table_b["query"]).all()
-    out = {}
-    for rule, beta in (("mean", 0.0), ("mean", 0.5), ("prototype", 0.0)):
-        sa, sb = rule_scores(table_a, rule, beta), rule_scores(table_b, rule, beta)
-
-        def gar(table, scores):
-            def stat(idx):
-                sub = {k: v[idx] for k, v in table.items()}
-                return shared_operating_point(sub, scores[idx], SELECTION_FAR)["genuine_acceptance"]
-
-            return stat
-
-        def pooled_eer(table, scores):
-            def stat(idx):
-                k = table["kind"][idx]
-                return eer(scores[idx][k == "genuine"], scores[idx][k == "skilled"])[0]
-
-            return stat
-
-        out[f"{rule} beta={beta}"] = {
-            "gar_at_shared_1pct_difference": paired_bootstrap(
-                table_a["writer"], gar(table_a, sa), gar(table_b, sb)
-            ),
-            "pooled_eer_difference": paired_bootstrap(
-                table_a["writer"], pooled_eer(table_a, sa), pooled_eer(table_b, sb)
-            ),
+    # Resample entire writers, including every reference draw. Rates here are per trial.
+    for kind, mask in (("genuine", genuine), ("skilled", skilled), ("random", random)):
+        kept = mask & passing
+        selected = scores[kept]
+        if not len(selected):
+            result[kind] = None
+            continue
+        accepted = selected >= point["t_accept"]
+        result[kind] = {
+            "trials": len(selected),
+            "accepted": int(accepted.sum()),
+            **three_outcomes(selected, **point),
+            "same_ci": bootstrap(table["writer"][kept], lambda idx, a=accepted: a[idx].mean())[1:],
         }
-    return out
+    return result
 
 
-def main() -> None:
+def main():
     import argparse
 
-    from strokeprint.model import DEVICE, EmbeddingNet, load
-    from strokeprint.verify import THRESHOLDS, check_bundle, file_hash
-
-    parser = argparse.ArgumentParser()
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--weights", type=str, help="checkpoint from train.py")
-    source.add_argument(
-        "--frozen", type=str, help="a pretrained backbone with no training (resnet34, signet_s)"
+    parser = argparse.ArgumentParser(
+        description="Evaluate the frozen bundle on both reserved splits."
     )
-    source.add_argument("--compare", nargs=2, help="two checkpoints, A and B, on validation")
-    parser.add_argument("--split", default="val", choices=["val", "test", "heldout"])
-    parser.add_argument("--name", required=True)
+    parser.add_argument("--bundle", type=Path, default=Path("weights"))
     args = parser.parse_args()
-    if args.split != "val" and not args.weights:
-        parser.error("test and heldout require --weights")
-    output = data.RESULTS / ("comparisons" if args.compare else "evaluation")
-    output.mkdir(parents=True, exist_ok=True)
-    scored = sorted(output.glob(f"eval_*_{args.split}.json"))
-    if args.split != "val" and scored:
-        # Test and held-out writers are scored once, after everything is frozen; a second score
-        # would let their results steer the next change.
-        raise SystemExit(f"{args.split} writers were scored already ({scored[0]}); not again.")
-    if args.compare:
-        nets = [load(w, DEVICE) for w in args.compare]
-        tables = [table_for(n, n.canvas, DEVICE, "val") for n in nets]
-        report = {"a": args.compare[0], "b": args.compare[1], "a_minus_b": compare(*tables)}
-        (output / f"compare_{args.name}.json").write_text(json.dumps(report, indent=1))
-        print(json.dumps(report, indent=1))
-        return
-    if args.split != "val":
-        settings = json.loads(THRESHOLDS.read_text())
-        check_bundle(settings, Path(args.weights), DEVICE)
-    if args.frozen:
-        net = EmbeddingNet(args.frozen).to(DEVICE)
-        net.head = torch.nn.Identity()
-    else:
-        net = load(args.weights, DEVICE)
-    table = table_for(net, net.canvas, DEVICE, args.split)
-    report = {"split": args.split, "source": args.weights or f"frozen {args.frozen}"}
-    if args.split == "val":
-        report["report"] = full_report(table, "mean", 0.0)
-        report["rules"] = rule_comparison(table)
-        report["sanity"] = sanity(table, net, net.canvas, DEVICE)
-        if args.weights and THRESHOLDS.exists():
-            settings = json.loads(THRESHOLDS.read_text())
-            if settings["weights_hash"] == file_hash(Path(args.weights)):
-                check_bundle(settings, Path(args.weights), DEVICE)
-                # The installed model's own rule and thresholds on the validation writers it
-                # was calibrated on, to set beside the test report on equal terms.
-                report["calibrated_rule"] = full_report(
-                    table, settings["rule"], settings["beta"], frozen=settings["operating_points"]
+    out = args.bundle / "evaluation.json"
+    if out.exists():
+        parser.error("This bundle already has an evaluation. Keep the test splits out of tuning.")
+    verifier = verify.Verifier(args.bundle / "model.pth", args.bundle / "thresholds.json")
+    if verifier.settings.get("inputs") != data.input_hashes():
+        parser.error("Dataset or trial definitions differ from calibration.")
+    report = {"weights_hash": verifier.settings["weights_hash"]}
+    for split in ("test", "heldout"):
+        table = table_for(verifier.net, verifier.net.canvas, verifier.device, split)
+        summary = summarize(table, verifier.settings)
+        if split == "test":
+            summary["datasets"] = {
+                name: summarize(
+                    {k: v[table["dataset"] == name] for k, v in table.items()}, verifier.settings
                 )
-    else:
-        # Test and held-out writers are scored once, with the model, preprocessing, device,
-        # rule and thresholds that calibration froze on validation writers.
-        rule, beta, frozen = settings["rule"], settings["beta"], settings["operating_points"]
-        passing = table["min_pair"] >= settings["agreement_limit"]
-        draw_key = np.char.add(table["writer"].astype(str), table["draw"].astype(str))
-        _, first = np.unique(draw_key, return_index=True)
-        report["report"] = full_report(table, rule, beta, frozen=frozen)
-        report["passing_triples"] = full_report(
-            {k: v[passing] for k, v in table.items()}, rule, beta, frozen=frozen
-        )
-        report["share_of_triples_passing_agreement"] = float(passing[first].mean())
-    out = output / f"eval_{args.name}_{args.split}.json"
-    out.write_text(json.dumps(report, indent=1))
-    print(json.dumps(report, indent=1)[:5000])
+                for name in sorted(set(table["dataset"]))
+            }
+        report[split] = summary
+    out.write_text(json.dumps(report, indent=2))
+    print(out.read_text())
 
 
 if __name__ == "__main__":

@@ -1,11 +1,9 @@
 """Verification metrics and writer-level confidence intervals."""
 
-import math
 from collections.abc import Callable
 
 import numpy as np
 
-CONFIDENCE = 0.95
 BOOTSTRAP = 300
 
 
@@ -44,8 +42,9 @@ def three_outcomes(
     scores: np.ndarray, t_accept: float, t_reject: float, weights: np.ndarray | None = None
 ) -> dict[str, float]:
     """Shares of scores that come out Same, Not sure and Different."""
-    # calibrate.py refuses crossed thresholds, which would imply a pooled EER of at most 2%.
-    assert t_reject <= t_accept, (t_reject, t_accept)
+    # Invalid boundaries would double-count some decisions.
+    if t_reject > t_accept:
+        raise ValueError("Rejection threshold exceeds acceptance threshold")
     return {
         "same": float(np.average(scores >= t_accept, weights=weights)),
         "not_sure": float(np.average((scores >= t_reject) & (scores < t_accept), weights=weights)),
@@ -74,41 +73,6 @@ def bootstrap(
         values.append(statistic(np.repeat(rows, times_drawn[writer_of_row])))
     low, high = np.percentile(values, [2.5, 97.5])
     return float(statistic(rows)), float(low), float(high)
-
-
-def paired_bootstrap(
-    writer_ids: np.ndarray,
-    statistic_a: Callable[[np.ndarray], float],
-    statistic_b: Callable[[np.ndarray], float],
-) -> tuple[float, float, float]:
-    """Difference a - b with a 95% interval, both statistics computed on the same resamples."""
-    return bootstrap(writer_ids, lambda rows: statistic_a(rows) - statistic_b(rows))
-
-
-def upper_bound(k: int, n: int) -> float:
-    """One-sided Clopper-Pearson upper bound on the rate of an event seen k times in n trials."""
-    if k >= n:
-        return 1.0
-    low, high = 0.0, 1.0
-    # 60 halvings take the interval below double precision.
-    for _ in range(60):
-        p = (low + high) / 2
-        log_p, log_q = math.log(p), math.log1p(-p)
-        cdf = sum(
-            math.exp(
-                math.lgamma(n + 1)
-                - math.lgamma(i + 1)
-                - math.lgamma(n - i + 1)
-                + i * log_p
-                + (n - i) * log_q
-            )
-            for i in range(k + 1)
-        )
-        if cdf > 1 - CONFIDENCE:
-            low = p
-        else:
-            high = p
-    return (low + high) / 2
 
 
 def weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
