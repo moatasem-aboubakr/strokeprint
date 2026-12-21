@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 import torch
 
-from strokeprint import data, server
+from strokeprint import server
+from strokeprint.cache import preprocess_hash
 from strokeprint.model import EmbeddingNet, save
 from strokeprint.verify import THRESHOLDS, Verifier, file_hash
 
@@ -26,7 +27,7 @@ def app_model(tmp_path_factory) -> Verifier:
     save(EmbeddingNet("resnet18", pretrained=False), folder / "model.pth", {})
     stand_in = {
         "weights_hash": file_hash(folder / "model.pth"),
-        "preprocess_hash": data.preprocess_hash(),
+        "preprocess_hash": preprocess_hash(),
         "device": "cpu",
         "rule": "mean",
         "beta": 0.5,

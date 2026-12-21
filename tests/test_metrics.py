@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 from strokeprint.calibrate import bootstrap_threshold
-from strokeprint.evaluate import (
+from strokeprint.evaluate import group_weights
+from strokeprint.metrics import (
     acceptance,
     bootstrap,
     eer,
-    group_weights,
     paired_bootstrap,
     three_outcomes,
     threshold_at_far,
@@ -131,7 +131,8 @@ def test_upper_bound_inverts_binomial_cdf():
 
 
 def test_app_scoring_matches_evaluation_scoring_for_every_rule():
-    from strokeprint.evaluate import RULES, rule_scores, score_query, score_trials
+    from strokeprint.evaluate import RULES, rule_scores, score_trials
+    from strokeprint.verify import score_query
 
     rng = np.random.default_rng(0)
     e = rng.normal(size=(5, 16))
@@ -184,3 +185,18 @@ def test_bootstrap_threshold_adds_a_margin_when_one_writer_is_easy_to_forge():
     groups = np.full(len(scores), "a")
     plain = threshold_at_far(scores, 0.02)
     assert bootstrap_threshold(scores, writers, groups, 0.02) > plain
+
+
+@pytest.mark.parametrize(
+    "source",
+    [[], ["--weights", "a", "--frozen", "resnet34"], ["--compare", "a", "b", "--split", "test"]],
+)
+def test_invalid_evaluation_arguments_fail_before_loading_models(source, monkeypatch):
+    import sys
+
+    from strokeprint import evaluate
+
+    monkeypatch.setattr(sys, "argv", ["evaluate", "--name", "test", *source])
+    with pytest.raises(SystemExit) as error:
+        evaluate.main()
+    assert error.value.code == 2

@@ -47,7 +47,7 @@ def test_identical_image_across_splits_is_caught():
     b = next(w for w, s in splits.items() if s == "test")
     rows.append({"writer": b, "dataset": b.split("/")[0], "kind": "genuine", "sha256": f"{a}-x"})
     rows.append({"writer": a, "dataset": a.split("/")[0], "kind": "genuine", "sha256": f"{a}-x"})
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError):
         data.check_splits(rows, splits, [])
 
 
@@ -84,3 +84,24 @@ def test_no_copies_of_one_image_remain_within_an_evaluation_writer():
     writers = sorted(trials)[::10]
     subset = [r for r in rows if r["writer"] in set(writers)]
     assert data.within_writer_copies(subset) == []
+
+
+def test_no_trial_without_an_independent_random_writer():
+    rows = [r for r in synthetic_rows() if r["writer"] == "cedar/0"]
+    assert data.make_trials(rows, {"cedar/0": "val"}, {r["sha256"] for r in rows}) == {}
+
+
+def test_cache_write_failure_is_reported(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from strokeprint import cache
+
+    image = np.zeros((2, 2), dtype=np.uint8)
+    monkeypatch.setattr(cache, "CACHE", tmp_path)
+    monkeypatch.setattr(cache.pre, "decode", lambda path: image)
+    monkeypatch.setattr(cache.pre, "preprocess", lambda *args: SimpleNamespace(image=image))
+    monkeypatch.setattr(cache.cv2, "imwrite", lambda *args: False)
+    with pytest.raises(OSError, match="Cannot write"):
+        cache._cache_one(("photo", "abc", image.shape))

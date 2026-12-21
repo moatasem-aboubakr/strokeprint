@@ -44,7 +44,7 @@ Measured on writers the model never saw during development, scored once after ev
 was frozen, with 95% intervals from resampling writers. All figures are on flatbed scans; phone
 photos have not been evaluated yet ([model card](docs/model.md)).
 
-Equal error rate, three references (`results/eval_final_test.json`, `results/eval_final_heldout.json`):
+Equal error rate, three references (`results/evaluation/eval_final_test.json`, `results/evaluation/eval_final_heldout.json`):
 
 | Collection | Writers | Skilled forgeries | Random forgeries |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Equal error rate, three references (`results/eval_final_test.json`, `results/eva
 
 What the service answers at its operating point on test writers, over the reference triples it
 accepts (95.7% of draws pass the agreement check), pooled with each collection weighted equally
-(`results/eval_final_test.json`, `passing_triples`):
+(`results/evaluation/eval_final_test.json`, `passing_triples`):
 
 | Query | Same | Not sure | Different |
 |---|---|---|---|
@@ -95,7 +95,7 @@ Details: [architecture](docs/architecture.md), [model card](docs/model.md).
 ## Performance
 
 Measured with `python -m strokeprint.bench` on synthetic 12 MP and 48 MP phone photos, two runs
-each (`results/bench_after.json`, `results/bench_after_2.json`, `results/bench_container.json`):
+each (`results/benchmarks/bench_strokeprint_mac_run1.json`, `results/benchmarks/bench_strokeprint_mac_run2.json`, `results/benchmarks/bench_container.json`):
 
 | | Apple M5, GPU | Container, 4 CPU cores |
 |---|---|---|
@@ -152,7 +152,7 @@ Every call, reply and error: [API reference](docs/api.md).
 | [Security and privacy](docs/security.md) | Threat model, controls and the tests that check them, residual risks |
 | [Deployment](docs/deployment.md) | Model bundles, container, TLS proxy, operations, checklist |
 | [Engineering record](docs/experiments.md) | Data sources and terms, baselines, experiments, calibration |
-| [Production readiness report](docs/report/SaaS_Production_Readiness_Report.md) | Audit findings, fixes, test results, benchmarks, scorecard ([PDF](docs/report/SaaS_Production_Readiness_Report.pdf)) |
+| [Production readiness report](docs/report/SaaS_Production_Readiness_Report.md) | Audit findings, fixes, test results, benchmarks, scorecard |
 | [Contributing](CONTRIBUTING.md) | Setup, tests, the training pipeline, code standards |
 
 ## Limitations

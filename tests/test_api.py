@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from strokeprint import data, evaluate, server
+from strokeprint.cache import cached_image
 from strokeprint.preprocess import decode
 from strokeprint.verify import THRESHOLDS
 
@@ -155,16 +156,16 @@ def test_app_and_cache_give_identical_canonical_bytes():
     canvas = server.verifier().net.canvas
     for r in rows[:: len(rows) // 12]:
         fresh = preprocess(decode(Path(r["path"]).read_bytes()), canvas).image
-        assert np.array_equal(fresh, data.cached_image(r["sha256"], canvas))
+        assert np.array_equal(fresh, cached_image(r["sha256"], canvas))
 
 
 def test_app_verdicts_on_validation_writers_give_the_outcome_shares_calibration_reported():
     """The app's agreement check, score rule, beta and chosen thresholds, applied to every
-    validation trial, reproduce results/calibration.json. A different rule, beta, operating
+    validation trial, reproduce results/calibration/calibration.json. A different rule, beta, operating
     point or agreement limit in the app moves these shares by far more than the tolerance,
     which allows the few trials that rounding in batched against single products can move."""
     verifier = server.verifier()
-    report = json.loads((data.RESULTS / "calibration.json").read_text())
+    report = json.loads((data.RESULTS / "calibration" / "calibration.json").read_text())
     assert report["settings"] == verifier.settings
     point = report["operating_points"][verifier.settings["chosen_far"]]
     trials = {w: t for w, t in json.loads(data.TRIALS.read_text()).items() if t["split"] == "val"}

@@ -11,9 +11,9 @@ import numpy as np
 import torch
 
 from strokeprint import data, evaluate, quality
+from strokeprint.cache import cached_image, load_cache_index, preprocess_hash
 from strokeprint.evaluate import (
     BETAS,
-    BOOTSTRAP,
     FAR_TARGETS,
     GENUINE_REJECT,
     REPORTED_FAR,
@@ -21,14 +21,13 @@ from strokeprint.evaluate import (
     SELECTION_FAR,
     group_weights,
     operating_point,
-    paired_bootstrap,
     rule_scores,
     shared_operating_point,
-    weighted_quantile,
 )
+from strokeprint.metrics import BOOTSTRAP, bootstrap, paired_bootstrap, weighted_quantile
 from strokeprint.model import DEVICE, load
 from strokeprint.preprocess import NoSignature, decode, preprocess
-from strokeprint.verify import THRESHOLDS, WEIGHTS, file_hash
+from strokeprint.verify import THRESHOLDS, WEIGHTS, file_hash, score_query
 
 AGREEMENT_PASS = 0.95
 # Degradations swept to derive the photo limits, mildest first, on this many validation writers.
@@ -127,19 +126,17 @@ def photo_limits(net, device, rows, trials, t_accept, rule, beta) -> tuple:
             tensor = torch.from_numpy(np.stack(canon)).float().div(255).unsqueeze(1)
             with torch.no_grad():
                 q = net(tensor.to(device)).cpu().numpy()
-            scores = np.array(
-                [evaluate.score_query(c[1], q[k], rule, beta) for k, c in enumerate(kept)]
-            )
+            scores = np.array([score_query(c[1], q[k], rule, beta) for k, c in enumerate(kept)])
             accepted = scores >= t_accept
             genuine = np.array([c[3] for c in kept])
             writer_ids = np.array([c[0] for c in kept])
             entry |= {
                 "median_measure": float(np.median(measures)),
                 "low_measure": float(np.percentile(measures, 5)),
-                "genuine_acceptance": evaluate.bootstrap(
+                "genuine_acceptance": bootstrap(
                     writer_ids[genuine], lambda r, a=accepted[genuine]: float(a[r].mean())
                 ),
-                "skilled_acceptance": evaluate.bootstrap(
+                "skilled_acceptance": bootstrap(
                     writer_ids[~genuine], lambda r, a=accepted[~genuine]: float(a[r].mean())
                 ),
             }
@@ -240,10 +237,10 @@ def main() -> None:
     # The largest outline of any validation image that the app would check for it (images with
     # ink at their edge are refused first): a photo whose ink lines its box more completely
     # shows the edge of the sheet, not a signature.
-    measured = data.load_cache_index(net.canvas)["images"]
+    measured = load_cache_index(net.canvas)["images"]
     shown = {i for t in trials.values() for k in ("genuine", "skilled", "random") for i in t[k]}
     outlines = {
-        rows[i]["sha256"]: quality.outline(data.cached_image(rows[i]["sha256"], net.canvas))
+        rows[i]["sha256"]: quality.outline(cached_image(rows[i]["sha256"], net.canvas))
         for i in shown
         if not measured[rows[i]["sha256"]]["touches_edge"]
     }
@@ -264,7 +261,7 @@ def main() -> None:
     }
     settings = {
         "weights_hash": file_hash(weights),
-        "preprocess_hash": data.preprocess_hash(),
+        "preprocess_hash": preprocess_hash(),
         "device": device,
         "rule": rule,
         "beta": beta,
@@ -277,7 +274,8 @@ def main() -> None:
         },
     }
     thresholds.write_text(json.dumps(settings, indent=1))
-    data.RESULTS.mkdir(exist_ok=True)
+    output = data.RESULTS / "calibration"
+    output.mkdir(parents=True, exist_ok=True)
     report = {
         "settings": settings,
         "source_checkpoint": str(args.weights),
@@ -293,7 +291,7 @@ def main() -> None:
     }
     default = args.out.resolve() == WEIGHTS.parent.resolve()
     name = "calibration.json" if default else f"calibration_{args.out.name}.json"
-    (data.RESULTS / name).write_text(json.dumps(report, indent=1, default=float))
+    (output / name).write_text(json.dumps(report, indent=1, default=float))
     print(json.dumps(report, indent=1, default=float)[:4000])
 
 

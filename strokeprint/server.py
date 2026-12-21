@@ -35,7 +35,10 @@ from strokeprint.preprocess import decode
 from strokeprint.quality import MESSAGES
 from strokeprint.verify import THRESHOLDS, Photo, Verifier
 
-PAGE = (Path(__file__).parent / "static" / "index.html").read_text()
+STATIC = Path(__file__).parent / "static"
+PAGE = (STATIC / "index.html").read_text()
+for asset in ("app.js", "styles.css"):
+    PAGE = PAGE.replace("{{" + asset + "}}", (STATIC / asset).read_text())
 VERDICTS = {
     "same": "Same signature",
     "different": "Different signature",
@@ -96,6 +99,7 @@ HEADERS = {
         f"style-src {_sha256_source(r'<style>(.*?)</style>')}; img-src data:; "
         "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
+    "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -133,7 +137,19 @@ def verifier() -> Verifier:
 async def lifespan(app: FastAPI):
     # Loading the model before serving makes a healthy server a ready one.
     verifier()
-    yield
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(reap_sessions)
+        try:
+            yield
+        finally:
+            tasks.cancel_scope.cancel()
+            state["sessions"].clear()
+
+
+async def reap_sessions() -> None:
+    while True:
+        await anyio.sleep(min(1, SESSION_SECONDS))
+        end_idle_sessions()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

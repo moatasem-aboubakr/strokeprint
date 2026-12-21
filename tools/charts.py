@@ -1,4 +1,4 @@
-"""Static SVG charts for the report, from results/bench_*.json. Every chart has a table beside it
+"""Static SVG charts for the report, from results/benchmarks/bench_*.json. Every chart has a table beside it
 in the report (orange is below 3:1 on white, so values are also printed on the marks).
 
 Usage: python charts.py BEFORE_JSONS AFTER_JSONS OUT_DIR

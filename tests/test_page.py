@@ -99,6 +99,9 @@ def test_the_whole_check_works_from_the_keyboard(browser, base_url, signature):
     page.wait_for_selector("#result:not([hidden])")
     expect(page.locator("#verdict")).to_have_text("Same signature")
     assert page.evaluate("document.activeElement.id") == "verdict"
+    page.locator("#reset").click()
+    expect(page.locator("img[src]")).to_have_count(0)
+    expect(page.locator("#verdict")).to_have_text("")
     assert errors == []
 
 
@@ -159,3 +162,19 @@ def post(url, body, headers):
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with urllib.request.urlopen(request, timeout=30) as response:
         return response.read()
+
+
+def test_reset_discards_pending_and_queued_references(browser, base_url, signature):
+    page, errors = open_page(browser, base_url)
+    pending = []
+    page.route("**/api/reference/*", lambda route: pending.append(route))
+    with page.expect_request("**/api/reference/1"):
+        page.locator('.slot[data-slot="1"] input').set_input_files(signature)
+    page.locator('.slot[data-slot="2"] input').set_input_files(signature)
+    with page.expect_response("**/api/reset"):
+        page.locator("#reset").click()
+        assert len(pending) == 1
+        pending[0].continue_()
+    expect(page.locator(".slot img")).to_have_count(0)
+    assert len(pending) == 1
+    assert errors == []

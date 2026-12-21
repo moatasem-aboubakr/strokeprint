@@ -16,7 +16,7 @@ with. The server refuses to start on a mismatch, which is what makes a bundle sa
 | `weights-cpu/` | CPU (Linux, Docker) | `uv run python -m strokeprint.calibrate --weights weights/model.pth --device cpu --out weights-cpu` |
 
 Calibration uses the validation writers in `data/`, so it runs where the data is, and writes its
-report to `results/calibration.json` (or `results/calibration_<bundle>.json`).
+report to `results/calibration/calibration.json` (or `results/calibration/calibration_<bundle>.json`).
 
 ## Local: a Mac and a phone on the same Wi-Fi
 
@@ -89,7 +89,7 @@ only, and signatures are personal data (see `docs/security.md`, Privacy).
 
 ## Checklist
 
-- [ ] Bundle calibrated on the serving device; its `results/calibration_*.json` kept.
+- [ ] Bundle calibrated on the serving device; its `results/calibration/calibration_*.json` kept.
 - [ ] `docker compose ps` shows healthy; `GET /healthz` answers.
 - [ ] TLS at the proxy, HTTP redirected to HTTPS.
 - [ ] Proxy body limit, header and body timeouts, and a rate limit in place.

@@ -3,8 +3,9 @@ import itertools
 import pytest
 import torch
 
+from strokeprint.losses import triplet_mask
 from strokeprint.model import EmbeddingNet
-from strokeprint.train import WriterBatches, triplet_mask
+from strokeprint.train import WriterBatches
 
 
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs mps")
@@ -45,3 +46,41 @@ def test_batches_hold_k_genuine_and_k_forged_per_writer():
         for w in writers:
             labels = [rows[i]["label"] for i, _ in batch if rows[i]["writer"] == w]
             assert labels.count("genuine") == 3 and labels.count("forged") == 3
+
+
+def test_insufficient_writers_cannot_stall_training():
+    with pytest.raises(ValueError, match="eligible writers"):
+        WriterBatches([], writers_per_batch=2, per_writer=2, steps=1, seed=0)
+
+
+def test_resume_requires_matching_data_and_configuration(tmp_path, monkeypatch):
+    from argparse import Namespace
+
+    from strokeprint import data, train
+
+    for name in ("MANIFEST", "SPLITS", "TRIALS"):
+        path = tmp_path / name
+        path.write_text("initial")
+        monkeypatch.setattr(data, name, path)
+    args = Namespace(seed=1)
+    checkpoint = {"identity": train.run_identity(args)}
+    train.check_resume(checkpoint, train.run_identity(args))
+    with pytest.raises(ValueError):
+        train.check_resume(checkpoint, train.run_identity(Namespace(seed=2)))
+    data.SPLITS.write_text("changed")
+    with pytest.raises(ValueError):
+        train.check_resume(checkpoint, train.run_identity(args))
+
+
+def test_bundle_rejects_device_mismatch(tmp_path):
+    from strokeprint import verify
+
+    path = tmp_path / "weights"
+    path.write_bytes(b"model")
+    settings = {
+        "weights_hash": verify.file_hash(path),
+        "preprocess_hash": verify.preprocess_hash(),
+        "device": "cpu",
+    }
+    with pytest.raises(RuntimeError, match="mps"):
+        verify.check_bundle(settings, path, "mps")

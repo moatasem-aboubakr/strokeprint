@@ -30,16 +30,19 @@ flowchart LR
 | Module | Job |
 |---|---|
 | `preprocess.py` | Decode JPEG, PNG, TIFF or HEIC with the EXIF rotation applied; flatten the lighting per colour channel; separate ink from paper relative to the image's own noise; drop specks; crop to the ink; fit a binary ink mask into a 224 x 448 canvas with an exactly zero background; return measurements for the photo checks. |
-| `data.py` | Manifest of the datasets, the canonical-image cache (stamped with a hash of `preprocess.py`), the audit, writer splits and fixed evaluation trials. |
+| `data.py` | Manifest of the datasets, the audit, writer splits and fixed evaluation trials. |
 | `model.py` | The embedding network: a backbone (ResNet-34 for the app) and a linear head to a 256-dimensional unit vector. Checkpoints load with `weights_only=True`. |
+| `cache.py` | Canonical image cache with preprocessing and shape checks. |
+| `losses.py` | Triplet, co-tuplet and contrastive losses. |
 | `train.py` | Writer-balanced batches, triplet loss on cosine distance with forgeries only as negatives, frozen-backbone warm-up then fine-tuning. |
-| `evaluate.py` | Metrics (EER, acceptance at a target, writer bootstrap, paired bootstrap, Clopper-Pearson bound), trial scoring, and the score the app uses (`score_query`). |
+| `metrics.py` | Metrics (EER, acceptance at a target, writer bootstrap, paired bootstrap, Clopper-Pearson bound). |
+| `evaluate.py` | Trial scoring, validation and model comparison. |
 | `calibrate.py` | Everything the app decides with, computed on validation writers: the combination rule, the agreement limit, `t_accept` and `t_reject` per operating point, and the photo limits from degradation sweeps. Writes `thresholds.json` with the hashes of the weights and of `preprocess.py` and the device. |
 | `quality.py` | The photo problems and their messages (including the outline of a sheet photographed on a desk), and the agreement check on three references (including two references more alike than any two signings in calibration). |
 | `verify.py` | Loads a bundle and refuses it if the weights, the preprocessing or the device differ from what calibration used; embeds photos; gives verdicts. |
 | `server.py` | Sessions, upload limits, the three API calls, the page, health, security headers and request logs. |
 | `bench.py` | Measures a running server (latency, several pages at once, memory) with synthetic photos. |
-| `static/index.html` | The page: one file of HTML, CSS and JavaScript, no framework and no build step. |
+| `static/index.html` | The server embeds `styles.css` and `app.js` at startup and hashes both for the content security policy. |
 
 ## A request
 
@@ -84,9 +87,9 @@ three reference photos, then the photo to check. Every call, reply and error is 
 | Decision | Why |
 |---|---|
 | One canonical preprocessing function, hash-locked | The same bytes reach the model in training, evaluation, calibration and the app; a changed `preprocess.py` makes stale caches and thresholds refuse to load instead of silently shifting scores. |
-| Binary ink mask, zero background | In the datasets, paper and ink grey level separate genuine from forged by scanner and pen, not by hand (`results/audit.json`); in photos they follow the lighting. |
+| Binary ink mask, zero background | In the datasets, paper and ink grey level separate genuine from forged by scanner and pen, not by hand (`results/audit/audit.json`); in photos they follow the lighting. |
 | Three outcomes from two calibrated thresholds | Accepting a forgery is the worse error. `t_accept` holds skilled-forgery acceptance on validation writers to the target with a bootstrap margin; the band below it is Not sure, which asks for a new signing. |
-| Score = mean similarity - 0.5 x reference agreement | Calibration chose it over the plain mean beyond writer-bootstrap noise (`results/calibration.json`): writers who sign inconsistently are not held to the bar of those who sign like a stamp. |
+| Score = mean similarity - 0.5 x reference agreement | Calibration chose it over the plain mean beyond writer-bootstrap noise (`results/calibration/calibration.json`): writers who sign inconsistently are not held to the bar of those who sign like a stamp. |
 | Sessions in memory, no database | Nothing about a person has to persist for the job, so nothing does; there is no data to breach, export or delete. |
 | A modular monolith in one process | One model, one photo at a time: a queue, a second service or a database would add failure modes without adding capacity on one machine. Several machines can run behind a load balancer only with sticky sessions (sessions live in one process). |
 | Thresholds per device | Embeddings move slightly between mps and cpu; each bundle is calibrated on the device that serves it (`--device`), and the server refuses a mismatch. |

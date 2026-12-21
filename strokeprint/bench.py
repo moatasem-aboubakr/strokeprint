@@ -1,7 +1,7 @@
 """Measure the server: start-up, photo latency, several pages at once, memory, responsiveness.
 
 python -m strokeprint.bench --name <name> starts this package's server on a free local port,
-measures it, stops it and writes results/bench_<name>.json. To measure another checkout, put it
+measures it, stops it and writes results/benchmarks/bench_<name>.json. To measure another checkout, put it
 first on PYTHONPATH, run this file by its path and name its package with --package. --url
 measures a server that is already running, such as the Docker container; memory is then not
 measured.
@@ -30,7 +30,7 @@ from PIL import Image
 
 pillow_heif.register_heif_opener()
 
-RESULTS = Path("results")
+RESULTS = Path("results/benchmarks")
 REPEATS = 7
 SOAK_PHOTOS = 150
 PAGES = (1, 2, 4, 8)
@@ -41,7 +41,7 @@ def phone_photo(width: int = 4032, height: int = 3024) -> np.ndarray:
     """RGB photo of a signature-like pen trace (loops, a wave and an underline) spanning two
     thirds of the width, under warm, uneven light with sensor noise. The pen is about 12 px wide
     once preprocessing shrinks the photo, like a ballpoint signature that fills the frame; the
-    widest strokes in the training data are 21.32 px (results/audit.json)."""
+    widest strokes in the training data are 21.32 px (results/audit/audit.json)."""
     ink = np.full((height, width), 255, np.uint8)
     x0, x1, y0, y1 = 0.17 * width, 0.83 * width, 0.36 * height, 0.62 * height
 
@@ -218,7 +218,7 @@ def main() -> None:
         finally:
             process.terminate()
             process.wait(timeout=60)
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     out = RESULTS / f"bench_{args.name}.json"
     out.write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))

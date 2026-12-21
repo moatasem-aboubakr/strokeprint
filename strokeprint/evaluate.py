@@ -2,15 +2,24 @@
 is accepted when score >= threshold."""
 
 import json
-import math
 from collections import defaultdict
-from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 import torch
 
 from strokeprint import data
+from strokeprint.cache import cached_image
+from strokeprint.metrics import (
+    acceptance,
+    bootstrap,
+    eer,
+    paired_bootstrap,
+    three_outcomes,
+    threshold_at_far,
+    upper_bound,
+    weighted_quantile,
+)
 
 RULES = ("mean", "max", "min", "prototype")
 # Operating points calibration chooses among for the app; 0.1% is reported as well.
@@ -20,112 +29,8 @@ REPORTED_FAR = (0.001, *FAR_TARGETS)
 # acceptance (docs/model.md, Evaluation), and normalisation strengths are tried from BETAS.
 SELECTION_FAR = 0.01
 BETAS = (0.0, 0.5, 1.0)
-CONFIDENCE = 0.95
 EMBED_BATCH = 128
-BOOTSTRAP = 300
 GENUINE_REJECT = 0.02
-
-
-def eer(genuine: np.ndarray, forgery: np.ndarray) -> tuple[float, float]:
-    """Equal error rate and its threshold, from a sweep over every distinct score."""
-    thresholds = np.unique(np.concatenate([genuine, forgery]))
-    frr = np.searchsorted(np.sort(genuine), thresholds, side="left") / len(genuine)
-    far = (len(forgery) - np.searchsorted(np.sort(forgery), thresholds, side="left")) / len(forgery)
-    best = np.argmin(np.abs(far - frr))
-    return float((far[best] + frr[best]) / 2), float(thresholds[best])
-
-
-def acceptance(scores: np.ndarray, threshold: float, weights: np.ndarray | None = None) -> float:
-    """Share of scores at or above the threshold, each score counted with its weight."""
-    return float(np.average(scores >= threshold, weights=weights))
-
-
-def threshold_at_far(forgery: np.ndarray, far: float, weights: np.ndarray | None = None) -> float:
-    """Lowest threshold at which the weighted share of accepted forgeries is at most far.
-
-    Give each forgery the weight 1 / (forgeries in its dataset) to count datasets equally.
-    """
-    order = np.argsort(forgery)
-    scores = forgery[order]
-    sorted_weights = np.ones(len(scores)) if weights is None else weights[order]
-    accepted_from = np.cumsum(sorted_weights[::-1])[::-1] / sorted_weights.sum()
-    distinct, first = np.unique(scores, return_index=True)
-    # Weights such as 1/n summed in floating point can land a rounding error above an exact far.
-    passing = np.flatnonzero(accepted_from[first] <= far + 1e-12)
-    if len(passing) == 0:
-        return float(np.nextafter(distinct[-1], np.inf))
-    return float(distinct[passing[0]])
-
-
-def three_outcomes(
-    scores: np.ndarray, t_accept: float, t_reject: float, weights: np.ndarray | None = None
-) -> dict[str, float]:
-    """Shares of scores that come out Same, Not sure and Different."""
-    # calibrate.py refuses crossed thresholds, which would imply a pooled EER of at most 2%.
-    assert t_reject <= t_accept, (t_reject, t_accept)
-    return {
-        "same": float(np.average(scores >= t_accept, weights=weights)),
-        "not_sure": float(np.average((scores >= t_reject) & (scores < t_accept), weights=weights)),
-        "different": float(np.average(scores < t_reject, weights=weights)),
-    }
-
-
-def bootstrap(
-    writer_ids: np.ndarray,
-    statistic: Callable[[np.ndarray], float],
-    n: int = BOOTSTRAP,
-    seed: int = 0,
-) -> tuple[float, float, float]:
-    """Statistic on all rows with a 95% interval from resampling writers with replacement.
-
-    Rows of one writer are not independent, so a drawn writer brings all its rows, repeated as
-    many times as the writer was drawn. statistic receives an array of row indices.
-    """
-    _, writer_of_row = np.unique(writer_ids, return_inverse=True)
-    n_writers = writer_of_row.max() + 1
-    rows = np.arange(len(writer_ids))
-    rng = np.random.default_rng(seed)
-    values = []
-    for _ in range(n):
-        times_drawn = np.bincount(rng.integers(n_writers, size=n_writers), minlength=n_writers)
-        values.append(statistic(np.repeat(rows, times_drawn[writer_of_row])))
-    low, high = np.percentile(values, [2.5, 97.5])
-    return float(statistic(rows)), float(low), float(high)
-
-
-def paired_bootstrap(
-    writer_ids: np.ndarray,
-    statistic_a: Callable[[np.ndarray], float],
-    statistic_b: Callable[[np.ndarray], float],
-) -> tuple[float, float, float]:
-    """Difference a - b with a 95% interval, both statistics computed on the same resamples."""
-    return bootstrap(writer_ids, lambda rows: statistic_a(rows) - statistic_b(rows))
-
-
-def upper_bound(k: int, n: int) -> float:
-    """One-sided Clopper-Pearson upper bound on the rate of an event seen k times in n trials."""
-    if k >= n:
-        return 1.0
-    low, high = 0.0, 1.0
-    # 60 halvings take the interval below double precision.
-    for _ in range(60):
-        p = (low + high) / 2
-        log_p, log_q = math.log(p), math.log1p(-p)
-        cdf = sum(
-            math.exp(
-                math.lgamma(n + 1)
-                - math.lgamma(i + 1)
-                - math.lgamma(n - i + 1)
-                + i * log_p
-                + (n - i) * log_q
-            )
-            for i in range(k + 1)
-        )
-        if cdf > 1 - CONFIDENCE:
-            low = p
-        else:
-            high = p
-    return (low + high) / 2
 
 
 @torch.no_grad()
@@ -133,7 +38,7 @@ def embed(net, shas: list[str], canvas, device: str) -> np.ndarray:
     net.eval()
     out = []
     for start in range(0, len(shas), EMBED_BATCH):
-        images = np.stack([data.cached_image(s, canvas) for s in shas[start : start + EMBED_BATCH]])
+        images = np.stack([cached_image(s, canvas) for s in shas[start : start + EMBED_BATCH]])
         tensor = torch.from_numpy(images).float().div(255).unsqueeze(1).to(device)
         out.append(net(tensor).cpu().numpy())
     return np.concatenate(out)
@@ -183,18 +88,6 @@ def score_trials(
                 table["min"] += list(s.min(axis=1))
                 table["prototype"] += list(q @ centre)
     return {k: np.array(v) for k, v in table.items()}
-
-
-def score_query(references: np.ndarray, query: np.ndarray, rule: str, beta: float) -> float:
-    """One query against its references, as the app scores it; matches `score_trials`."""
-    sims = references @ query
-    agreement = float((references @ references.T)[np.triu_indices(len(references), 1)].mean())
-    if rule == "prototype":
-        centre = references.mean(axis=0)
-        value = float(query @ centre / np.linalg.norm(centre))
-    else:
-        value = float(getattr(np, rule)(sims))
-    return value - beta * agreement
 
 
 def rule_scores(table: dict, rule: str, beta: float = 0.0) -> np.ndarray:
@@ -267,6 +160,34 @@ def validation_report(net, canvas, device: str) -> dict:
 def table_for(net, canvas, device: str, split: str) -> dict:
     trials = {w: t for w, t in json.loads(data.TRIALS.read_text()).items() if t["split"] == split}
     rows = data.read_manifest()
+    splits = json.loads(data.SPLITS.read_text())
+    data.check_splits(rows, splits, [])
+    if not trials:
+        raise ValueError(f"No usable trials for {split}")
+    for writer, trial in trials.items():
+        if (
+            splits.get(writer) != split
+            or any(
+                rows[i]["writer"] != writer or rows[i]["kind"] != "genuine"
+                for i in trial["genuine"]
+            )
+            or any(
+                rows[i]["writer"] != writer or rows[i]["kind"] not in data.SKILLED
+                for i in trial["skilled"]
+            )
+            or any(
+                rows[i]["writer"] == writer
+                or splits[rows[i]["writer"]] != split
+                or rows[i]["kind"] != "genuine"
+                or rows[i]["dataset"] != writer.split("/")[0]
+                for i in trial["random"]
+            )
+            or any(
+                len(set(refs)) != data.REFERENCES or not set(refs) <= set(trial["genuine"])
+                for refs in trial["references"]
+            )
+        ):
+            raise ValueError(f"Stale trial for {writer}. Rebuild splits.")
     needed = sorted(
         {i for t in trials.values() for k in ("genuine", "skilled", "random") for i in t[k]}
     )
@@ -335,12 +256,6 @@ def full_report(table: dict, rule: str, beta: float, frozen: dict | None = None)
         values["genuine_acceptance_at_1pct_ci"] = list(bootstrap(writers, gar_of)[1:])
         values["at_1pct"] = operating_point(sub, sub_scores, one["t_accept"], one["t_reject"])
     return {"rule": rule, "beta": beta, "operating_points": points, "datasets": datasets}
-
-
-def weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
-    order = np.argsort(values)
-    cumulative = np.cumsum(weights[order]) / weights.sum()
-    return float(values[order][np.searchsorted(cumulative, q)])
 
 
 def rule_comparison(table: dict) -> dict:
@@ -415,19 +330,23 @@ def main() -> None:
     import argparse
 
     from strokeprint.model import DEVICE, EmbeddingNet, load
-    from strokeprint.verify import THRESHOLDS, file_hash
+    from strokeprint.verify import THRESHOLDS, check_bundle, file_hash
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--weights", type=str, help="checkpoint from train.py")
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--weights", type=str, help="checkpoint from train.py")
+    source.add_argument(
         "--frozen", type=str, help="a pretrained backbone with no training (resnet34, signet_s)"
     )
-    parser.add_argument("--compare", nargs=2, help="two checkpoints, A and B, on validation")
+    source.add_argument("--compare", nargs=2, help="two checkpoints, A and B, on validation")
     parser.add_argument("--split", default="val", choices=["val", "test", "heldout"])
     parser.add_argument("--name", required=True)
     args = parser.parse_args()
-    data.RESULTS.mkdir(exist_ok=True)
-    scored = sorted(data.RESULTS.glob(f"eval_*_{args.split}.json"))
+    if args.split != "val" and not args.weights:
+        parser.error("test and heldout require --weights")
+    output = data.RESULTS / ("comparisons" if args.compare else "evaluation")
+    output.mkdir(parents=True, exist_ok=True)
+    scored = sorted(output.glob(f"eval_*_{args.split}.json"))
     if args.split != "val" and scored:
         # Test and held-out writers are scored once, after everything is frozen; a second score
         # would let their results steer the next change.
@@ -436,9 +355,12 @@ def main() -> None:
         nets = [load(w, DEVICE) for w in args.compare]
         tables = [table_for(n, n.canvas, DEVICE, "val") for n in nets]
         report = {"a": args.compare[0], "b": args.compare[1], "a_minus_b": compare(*tables)}
-        (data.RESULTS / f"compare_{args.name}.json").write_text(json.dumps(report, indent=1))
+        (output / f"compare_{args.name}.json").write_text(json.dumps(report, indent=1))
         print(json.dumps(report, indent=1))
         return
+    if args.split != "val":
+        settings = json.loads(THRESHOLDS.read_text())
+        check_bundle(settings, Path(args.weights), DEVICE)
     if args.frozen:
         net = EmbeddingNet(args.frozen).to(DEVICE)
         net.head = torch.nn.Identity()
@@ -453,6 +375,7 @@ def main() -> None:
         if args.weights and THRESHOLDS.exists():
             settings = json.loads(THRESHOLDS.read_text())
             if settings["weights_hash"] == file_hash(Path(args.weights)):
+                check_bundle(settings, Path(args.weights), DEVICE)
                 # The installed model's own rule and thresholds on the validation writers it
                 # was calibrated on, to set beside the test report on equal terms.
                 report["calibrated_rule"] = full_report(
@@ -461,14 +384,6 @@ def main() -> None:
     else:
         # Test and held-out writers are scored once, with the model, preprocessing, device,
         # rule and thresholds that calibration froze on validation writers.
-        settings = json.loads(THRESHOLDS.read_text())
-        checks = {
-            "weights": settings["weights_hash"] == file_hash(Path(args.weights)),
-            "preprocessing": settings["preprocess_hash"] == data.preprocess_hash(),
-            "device": settings["device"] == DEVICE,
-        }
-        if not all(checks.values()):
-            raise SystemExit(f"{THRESHOLDS} does not match this evaluation: {checks}")
         rule, beta, frozen = settings["rule"], settings["beta"], settings["operating_points"]
         passing = table["min_pair"] >= settings["agreement_limit"]
         draw_key = np.char.add(table["writer"].astype(str), table["draw"].astype(str))
@@ -478,7 +393,7 @@ def main() -> None:
             {k: v[passing] for k, v in table.items()}, rule, beta, frozen=frozen
         )
         report["share_of_triples_passing_agreement"] = float(passing[first].mean())
-    out = data.RESULTS / f"eval_{args.name}_{args.split}.json"
+    out = output / f"eval_{args.name}_{args.split}.json"
     out.write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1)[:5000])
 

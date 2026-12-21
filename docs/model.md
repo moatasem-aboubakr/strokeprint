@@ -35,17 +35,17 @@ Six public collections of flatbed scans (sources and terms in `docs/experiments.
 | SOHI | Assamese | 123 | held out entirely |
 
 Byte-identical files and re-saved copies of one scan within a writer are removed before
-splitting; an image with conflicting labels is dropped (`results/manifest_summary.json`,
-`results/within_writer_copies.json`). Every collection except SOHI is split 60/20/20 by writer
+splitting; an image with conflicting labels is dropped (`results/audit/manifest_summary.json`,
+`results/audit/within_writer_copies.json`). Every collection except SOHI is split 60/20/20 by writer
 with a fixed seed, so no writer appears in more than one split; writers that share a
-near-identical image are kept together (`results/audit.json`, `near_duplicate_pairs_across_writers`;
-split counts in `results/splits_summary.json`). SOHI, chosen before any
+near-identical image are kept together (`results/audit/audit.json`, `near_duplicate_pairs_across_writers`;
+split counts in `results/audit/splits_summary.json`). SOHI, chosen before any
 model was trained, is never used for training or tuning.
 
 The training data has known acquisition shortcuts. In CEDAR the paper of genuine and forged
 scans differs; in several collections the ink's grey level separates genuine from forged by pen
 and scanner. The model's input is therefore a binary ink mask on an exactly zero background
-(`results/audit.json` lists the features that still separate the classes after this change).
+(`results/audit/audit.json` lists the features that still separate the classes after this change).
 
 ## Method
 
@@ -80,8 +80,8 @@ refuses a bundle whose hashes or device do not match.
 
 ## Results
 
-On test writers and the held-out collection (`results/eval_final_test.json`,
-`results/eval_final_heldout.json`):
+On test writers and the held-out collection (`results/evaluation/eval_final_test.json`,
+`results/evaluation/eval_final_heldout.json`):
 
 | Collection | Writers | Skilled EER, 3 references | Random EER | Skilled EER, 1 reference |
 |---|---|---|---|---|
@@ -122,7 +122,7 @@ Calibration froze thresholds for skilled-forgery acceptance targets of 0.1%, 0.5
 validation writers before test writers were scored. The app uses the target with the most
 correct minus wrong answers on validation writers, genuine and skilled-forgery queries weighted
 equally and Not sure counted as neither: 0.856 at 0.5%, 0.924 at 1% and 1.015 at 2%
-(`results/calibration.json`), so 2%. This choice was made after test writers had been scored;
+(`results/calibration/calibration.json`), so 2%. This choice was made after test writers had been scored;
 the rule uses validation writers only. The other points and their test figures are in the same
 files.
 

@@ -105,22 +105,22 @@ Summarized from the model card (`docs/model.md`) and the engineering record
 
 - Data: CEDAR, BHSig260 (Bengali, Hindi), UTSig, SigComp2011 Dutch for development; SOHI held
   out entirely. 29,763 distinct images from 607 writers after removing byte-identical and
-  re-saved copies (`results/manifest_summary.json`, `results/within_writer_copies.json`).
+  re-saved copies (`results/audit/manifest_summary.json`, `results/audit/within_writer_copies.json`).
 - Splits by writer, 60/20/20 within each collection, writers sharing a near-identical image kept
   together; forgeries by forgers who also forged evaluation writers excluded from training.
 - Input: a binary ink mask, because paper and ink grey level separated genuine from forged by
-  acquisition in the training data (`results/audit.json`).
+  acquisition in the training data (`results/audit/audit.json`).
 - Baselines: frozen ImageNet ResNet-34 (genuine acceptance 0.173 at 1% skilled-forgery
   acceptance), frozen SigNet-S (0.174), SigNet trained on pairs (under-trained within budget).
 - Final model: ResNet-34 with triplet loss, 0.336 on the same metric; three seeds spread 0.03,
   far below the writer-bootstrap interval of one run.
 - Ablations: co-tuplet loss and a longer schedule did not beat the base beyond noise; the score
   rule with reference-agreement normalization beat the plain mean by 0.120 [0.046, 0.173]
-  (`results/calibration.json`).
+  (`results/calibration/calibration.json`).
 - Results on test writers and the held-out collection, scored once: skilled-forgery EER 0.058 to
   0.199 by collection, 0.177 on the held-out one; at the operating point 2.2% of skilled forgeries
-  answered Same, 3.9% on the held-out collection (`results/eval_final_test.json`,
-  `results/eval_final_heldout.json`).
+  answered Same, 3.9% on the held-out collection (`results/evaluation/eval_final_test.json`,
+  `results/evaluation/eval_final_heldout.json`).
 - Limitation that matters most: nothing has been measured on phone photos.
 
 ## 6. Testing methodology and scope
@@ -132,11 +132,11 @@ Summarized from the model card (`docs/model.md`) and the engineering record
 | Integration | The API on validation writers through the real model, including that the app's answers reproduce the calibration report | `tests/test_api.py` |
 | HTTP and security | Sessions, cross-site requests, races with Start over, upload and pixel limits, refused formats, the scan limit, errors, headers, the busy queue, eviction | `tests/test_server.py` |
 | End to end | The page in Google Chrome at phone size: keyboard-only use, error messages, independent tabs, CSP enforced | `tests/test_page.py` (Playwright) |
-| Black-box | Probes of the running server before and after, crafted inputs from the audit | `scripts/probe.py`, `evidence/*/probe.json` |
-| Accessibility | axe-core WCAG 2.0 to 2.2 A and AA rules, keyboard order, accessibility tree | `scripts/ui_audit.py`, `evidence/*/ui_audit.json` |
-| Performance | Latency per photo type, first photo, 1 to 8 pages at once, memory over 150 photos, responsiveness | `python -m strokeprint.bench`, `results/bench_*.json` |
+| Black-box | Probes of the running server before and after, crafted inputs from the audit | `tools/probe.py`, `evidence/*/probe.json` |
+| Accessibility | axe-core WCAG 2.0 to 2.2 A and AA rules, keyboard order, accessibility tree | `tools/ui_audit.py`, `evidence/*/ui_audit.json` |
+| Performance | Latency per photo type, first photo, 1 to 8 pages at once, memory over 150 photos, responsiveness | `python -m strokeprint.bench`, `results/benchmarks/bench_*.json` |
 | Supply chain | Known vulnerabilities in the 57+ locked packages | `uv audit` |
-| Reproducibility | Canonical images of all 29,763 dataset images and every threshold after the preprocessing change | `scripts/cache_identity.py`, recalibration |
+| Reproducibility | Canonical images of all 29,763 dataset images and every threshold after the preprocessing change | `tools/cache_identity.py`, recalibration |
 
 Environment: MacBook Pro, Apple M5, 16 GB, macOS 26.7; Python 3.12; Chrome 158; Docker 29 in a
 4-CPU, 4 GB Linux VM (colima) for the container. The machine was shared with other workloads
@@ -309,7 +309,7 @@ the internet, and visitors who must not see each other's data.
 | Reproduction evidence | Audit reproduction: 70 CPU seconds for a 909 px kernel; evidence/*/probe.json crafted_inputs. |
 | Fix | Search radius capped at 22 px stroke width; no dataset image exceeds 21.32 px, and all 29,552 canonical images are byte-identical. |
 | Files | preprocess.py |
-| Validation | results/cache_identity.json; crafted-input timing |
+| Validation | results/audit/cache_identity.json; crafted-input timing |
 | Status | Fixed, verified |
 
 ### SEC-06: All image work ran on the event loop, stalling every request
@@ -323,7 +323,7 @@ the internet, and visitors who must not see each other's data.
 | Reproduction evidence | evidence/before/probe.json: page load took 0.67 s during a 48 MP photo. |
 | Fix | Worker thread under one model lock; the loop keeps answering. |
 | Files | server.py |
-| Validation | results/bench_after.json, page_load_during_48mp_photo_s |
+| Validation | results/benchmarks/bench_strokeprint_mac_run1.json, page_load_during_48mp_photo_s |
 | Status | Fixed, verified |
 
 ### SEC-07: EPS uploads would be written to a temporary file and run through Ghostscript
@@ -517,7 +517,7 @@ the internet, and visitors who must not see each other's data.
 | Root cause | The verdict test computed its expectation with the same code it tested. |
 | Impact | A wrong rule, beta or operating point would pass. |
 | Reproduction evidence | Audit mutation tests. |
-| Fix | Consistency test over every validation trial against results/calibration.json; unit test of the verdict rule with hand-built vectors. |
+| Fix | Consistency test over every validation trial against results/calibration/calibration.json; unit test of the verdict rule with hand-built vectors. |
 | Files | tests/test_api.py, tests/test_quality.py |
 | Validation | test_app_verdicts_on_validation_writers_give_the_outcome_shares_calibration_reported |
 | Status | Fixed, verified |
@@ -547,7 +547,7 @@ the internet, and visitors who must not see each other's data.
 | Reproduction evidence | Audit reproduction. |
 | Fix | Composited on white; the 145 RGBA dataset images are fully opaque, so none changed. |
 | Files | preprocess.py |
-| Validation | results/audit.json transparency; results/cache_identity.json |
+| Validation | results/audit/audit.json transparency; results/audit/cache_identity.json |
 | Status | Fixed, verified |
 
 ### BUG-10: Malformed EXIF or PNG chunks caused 500s
@@ -785,7 +785,7 @@ the internet, and visitors who must not see each other's data.
 | Reproduction evidence | Change review. |
 | Fix | Benchmark stops with the server's error; max_outline over images without edge contact, with the image recorded. |
 | Files | bench.py, calibrate.py |
-| Validation | results/calibration.json max_outline_image |
+| Validation | results/calibration/calibration.json max_outline_image |
 | Status | Fixed |
 
 ## 9. Security testing
@@ -820,7 +820,7 @@ Secrets: the repository history was searched for credentials, keys and tokens be
 
 Measured with `python -m strokeprint.bench`, which starts the server, sends synthetic photos
 (a drawn pen trace, 14.6 px stroke width after shrinking, inside the training data's range) and
-writes `results/bench_<name>.json`. Two runs per version, interleaved, on the development Mac;
+writes `results/benchmarks/bench_<name>.json`. Two runs per version, interleaved, on the development Mac;
 the original code was measured from a checkout of commit f8f49fa with its own frozen thresholds.
 The container was measured through Docker's 4-CPU VM. Load average during the runs: 8 to 18
 (other workloads on the machine).
@@ -894,12 +894,12 @@ chain was rebuilt and checked end to end.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Canonical images of the dataset after the preprocessing change | 29,552 compared, 0 changed | `results/cache_identity.json` |
-| Widest stroke in any collection, against the 22 px cap | 21.32 px (UTSig) | `results/audit.json`, `stroke_width_px` |
-| Dataset images with an alpha channel, against compositing on white | 145, none see-through | `results/audit.json`, `transparency` |
-| Near-duplicate pairs that link writers in the splits | Unchanged (1 pair) | `results/audit.json` |
-| Recalibration of the installed model | Rule, beta, agreement limit, photo limits, all four operating points, the photo sweeps and the choice of 2% identical to the frozen calibration; new: `copy_limit` 0.996, `max_outline` 0.218 | `results/calibration.json`, `weights/thresholds.json` |
-| CPU bundle for the container | Thresholds within 0.000002 of the GPU bundle; validation outcome shares identical to four decimals | `results/calibration_weights-cpu.json` |
+| Canonical images of the dataset after the preprocessing change | 29,552 compared, 0 changed | `results/audit/cache_identity.json` |
+| Widest stroke in any collection, against the 22 px cap | 21.32 px (UTSig) | `results/audit/audit.json`, `stroke_width_px` |
+| Dataset images with an alpha channel, against compositing on white | 145, none see-through | `results/audit/audit.json`, `transparency` |
+| Near-duplicate pairs that link writers in the splits | Unchanged (1 pair) | `results/audit/audit.json` |
+| Recalibration of the installed model | Rule, beta, agreement limit, photo limits, all four operating points, the photo sweeps and the choice of 2% identical to the frozen calibration; new: `copy_limit` 0.996, `max_outline` 0.218 | `results/calibration/calibration.json`, `weights/thresholds.json` |
+| CPU bundle for the container | Thresholds within 0.000002 of the GPU bundle; validation outcome shares identical to four decimals | `results/calibration/calibration_weights-cpu.json` |
 | The app's answers against the calibration report | Outcome shares on every validation trial reproduced within 0.001 | `test_app_verdicts_on_validation_writers_give_the_outcome_shares_calibration_reported` |
 | Second scoring of test writers | Refused by the evaluation tool | `strokeprint/evaluate.py` |
 
@@ -964,8 +964,8 @@ rebuilt by recalibration, a lost model by retraining (`docs/deployment.md`).
 | Model pipeline | `strokeprint/preprocess.py` (resize guard, stray-mark cap, transparency), `strokeprint/calibrate.py` (device and bundle options, two new limits), `strokeprint/evaluate.py` (single-scoring guard), `strokeprint/data.py` (audit: stroke width, transparency), `strokeprint/bench.py` (new) |
 | Tests | `tests/conftest.py`, `tests/test_server.py`, `tests/test_page.py`, `tests/test_quality.py` (new); `tests/test_api.py`, `tests/test_metrics.py` (extended) |
 | Deployment | `Dockerfile`, `.dockerignore`, `compose.yaml`, `.github/workflows/ci.yml` (new); `pyproject.toml`, `uv.lock` (CPU torch on Linux, httpx2, Playwright) |
-| Documentation | `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`, `CLAUDE.md`; `docs/model.md`, `docs/architecture.md`, `docs/api.md`, `docs/security.md`, `docs/deployment.md`, `docs/experiments.md`; removed: the course brief and the coursework log |
-| Evidence | `results/bench_*.json`, `results/cache_identity.json`, `results/calibration*.json`, `docs/report/` |
+| Documentation | `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`; `docs/model.md`, `docs/architecture.md`, `docs/api.md`, `docs/security.md`, `docs/deployment.md`, `docs/experiments.md`; removed: the course brief and the coursework log |
+| Evidence | `results/benchmarks/bench_*.json`, `results/audit/cache_identity.json`, `results/calibration/calibration*.json`, `docs/report/` |
 
 The package was renamed from `sigcheck` to `strokeprint` (the old name collides with Microsoft
 Sysinternals Sigcheck).

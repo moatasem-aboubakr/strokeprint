@@ -9,8 +9,7 @@ import numpy as np
 import torch
 
 from strokeprint import quality
-from strokeprint.data import preprocess_hash
-from strokeprint.evaluate import score_query
+from strokeprint.cache import preprocess_hash
 from strokeprint.model import load
 from strokeprint.preprocess import NoSignature, preprocess
 
@@ -29,16 +28,32 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
+def score_query(references: np.ndarray, query: np.ndarray, rule: str, beta: float) -> float:
+    """One query against its references, as the app scores it; matches `score_trials`."""
+    sims = references @ query
+    agreement = float((references @ references.T)[np.triu_indices(len(references), 1)].mean())
+    if rule == "prototype":
+        centre = references.mean(axis=0)
+        value = float(query @ centre / np.linalg.norm(centre))
+    else:
+        value = float(getattr(np, rule)(sims))
+    return value - beta * agreement
+
+
+def check_bundle(settings: dict, weights: Path, device: str) -> None:
+    if settings["weights_hash"] != file_hash(weights):
+        raise RuntimeError("Thresholds were calibrated for other weights")
+    if settings["preprocess_hash"] != preprocess_hash():
+        raise RuntimeError("Thresholds were calibrated with other preprocessing")
+    if settings["device"] != device:
+        raise RuntimeError(f"Thresholds were not calibrated on {device}")
+
+
 class Verifier:
     def __init__(self, weights: Path = WEIGHTS, thresholds: Path = THRESHOLDS):
         self.settings = json.loads(thresholds.read_text())
-        # Thresholds only mean something for the weights, preprocessing and device that
-        # produced them; any mismatch would move scores across the threshold silently.
-        if self.settings["weights_hash"] != file_hash(weights):
-            raise RuntimeError(f"{thresholds} was calibrated for other weights; rerun calibrate")
-        if self.settings["preprocess_hash"] != preprocess_hash():
-            raise RuntimeError(f"{thresholds} was calibrated with other preprocessing")
         self.device = self.settings["device"]
+        check_bundle(self.settings, weights, self.device)
         if self.device == "mps" and not torch.backends.mps.is_available():
             raise RuntimeError("thresholds were calibrated on mps, which is not available")
         self.net = load(weights, self.device)

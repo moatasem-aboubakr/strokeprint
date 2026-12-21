@@ -6,7 +6,6 @@ import hashlib
 import json
 import random
 from collections import Counter, defaultdict
-from multiprocessing import Pool
 from pathlib import Path
 
 import cv2
@@ -14,11 +13,11 @@ import numpy as np
 from PIL import Image
 
 from strokeprint import preprocess as pre
+from strokeprint.cache import build_cache, cached_image, load_cache_index
 
 DATA = Path("data")
 RAW = DATA / "raw"
 MANIFEST = DATA / "manifest.csv"
-CACHE = DATA / "cache"
 SPLITS = DATA / "splits.json"
 TRIALS = DATA / "trials.json"
 SHEETS = DATA / "sheets"
@@ -28,7 +27,6 @@ RESULTS = Path("results")
 # stays in training and SOHI (a separate collection, Assamese) is held out.
 HELD_OUT = "sohi"
 SPLIT_SEED = 0
-CACHE_WORKERS = 8
 SHEET_PER_KIND = 6
 FRACTIONS = (0.6, 0.2)
 DRAWS = 10
@@ -117,57 +115,6 @@ def scan() -> tuple[list[dict], dict]:
 def read_manifest() -> list[dict]:
     with MANIFEST.open() as f:
         return list(csv.DictReader(f))
-
-
-def preprocess_hash() -> str:
-    return hashlib.sha256(Path(pre.__file__).read_bytes()).hexdigest()[:16]
-
-
-def cache_dir(canvas: tuple[int, int]) -> Path:
-    return CACHE / f"{canvas[0]}x{canvas[1]}"
-
-
-def _cache_one(args):
-    path, sha, canvas = args
-    out = cache_dir(canvas) / f"{sha}.png"
-    rgb = pre.decode(Path(path))
-    record = {"raw_height": rgb.shape[0], "raw_width": rgb.shape[1]}
-    try:
-        canonical = pre.preprocess(rgb, canvas)
-    except pre.NoSignature as error:
-        return sha, {**record, "failed": str(error)}
-    cv2.imwrite(str(out), canonical.image)
-    return sha, {**record, **canonical.measurements}
-
-
-def build_cache(rows: list[dict], canvas: tuple[int, int]) -> dict:
-    cache_dir(canvas).mkdir(parents=True, exist_ok=True)
-    jobs = sorted({(r["path"], r["sha256"], canvas) for r in rows}, key=lambda j: j[1])
-    with Pool(CACHE_WORKERS) as pool:
-        records = dict(pool.imap_unordered(_cache_one, jobs, chunksize=16))
-    index = {"preprocess": preprocess_hash(), "canvas": list(canvas), "images": records}
-    (cache_dir(canvas) / "index.json").write_text(json.dumps(index))
-    return index
-
-
-def load_cache_index(canvas: tuple[int, int] = pre.CANVAS) -> dict:
-    index = json.loads((cache_dir(canvas) / "index.json").read_text())
-    if index["preprocess"] != preprocess_hash():
-        raise RuntimeError(
-            f"{cache_dir(canvas)} was built by a different preprocess.py; rebuild it with "
-            "python -m strokeprint.data cache"
-        )
-    return index
-
-
-_checked: set[tuple[int, int]] = set()
-
-
-def cached_image(sha: str, canvas: tuple[int, int] = pre.CANVAS) -> np.ndarray:
-    if canvas not in _checked:
-        load_cache_index(canvas)
-        _checked.add(canvas)
-    return cv2.imread(str(cache_dir(canvas) / f"{sha}.png"), cv2.IMREAD_GRAYSCALE)
 
 
 def difference_hash(image: np.ndarray) -> np.ndarray:
@@ -306,9 +253,8 @@ def audit(rows: list[dict], index: dict) -> dict:
                 continue
             values = dict(m)
             values["raw_aspect"] = m["raw_width"] / m["raw_height"]
-            values["mean_ink"] = float(
-                cached_image(r["sha256"])[cached_image(r["sha256"]) > 0].mean()
-            )
+            image = cached_image(r["sha256"])
+            values["mean_ink"] = float(image[image > 0].mean())
             for f in PROBE_FEATURES:
                 feats[f][0 if r["kind"] == "genuine" else 1].append(values[f])
         probe[dataset] = {
@@ -354,17 +300,19 @@ def make_splits(rows: list[dict], links: list[tuple[str, str]]) -> dict[str, str
 
 
 def check_splits(rows: list[dict], splits: dict[str, str], links: list[tuple[str, str]]) -> None:
+    seen = {}
     for r in rows:
-        assert r["writer"] in splits, r["writer"]
+        writer = r["writer"]
+        split = splits.get(writer)
+        if split not in {"train", "val", "test", "heldout"}:
+            raise ValueError(f"Invalid split for {writer}")
+        if (r["dataset"] == HELD_OUT) != (split == "heldout"):
+            raise ValueError(f"Incorrect held-out assignment for {writer}")
+        if seen.setdefault(r["sha256"], split) != split:
+            raise ValueError("An identical image crosses splits")
     for a, b in links:
-        assert splits[a] == splits[b], (a, b)
-    by_sha = defaultdict(set)
-    for r in rows:
-        by_sha[r["sha256"]].add(splits[r["writer"]])
-    assert all(len(s) == 1 for s in by_sha.values()), "an identical image crosses splits"
-    for r in rows:
-        if r["dataset"] == HELD_OUT:
-            assert splits[r["writer"]] == "heldout"
+        if splits[a] != splits[b]:
+            raise ValueError(f"Linked writers cross splits: {a}, {b}")
 
 
 def make_trials(rows: list[dict], splits: dict[str, str], usable: set[str]) -> dict:
@@ -386,7 +334,9 @@ def make_trials(rows: list[dict], splits: dict[str, str], usable: set[str]) -> d
                 skilled = [i for k in SKILLED for i in by_writer[w][k]]
                 if len(genuine) <= REFERENCES or not skilled:
                     continue
-                others = [o for o in members if o != w]
+                others = [o for o in members if o != w and by_writer[o]["genuine"]]
+                if not others:
+                    continue
                 rng.shuffle(others)
                 random_forgeries = [
                     rng.choice(by_writer[others[k % len(others)]]["genuine"])
@@ -440,8 +390,8 @@ def main() -> None:
             writer = csv.DictWriter(f, fieldnames=FIELDS)
             writer.writeheader()
             writer.writerows(rows)
-        RESULTS.mkdir(exist_ok=True)
-        (RESULTS / "manifest_summary.json").write_text(json.dumps(summary, indent=1))
+        (RESULTS / "audit").mkdir(parents=True, exist_ok=True)
+        (RESULTS / "audit" / "manifest_summary.json").write_text(json.dumps(summary, indent=1))
         print(json.dumps({k: v for k, v in summary.items() if k != "label_conflicts"}, indent=1))
     elif args.step == "cache":
         index = build_cache(read_manifest(), tuple(args.canvas))
@@ -450,8 +400,8 @@ def main() -> None:
         )
     elif args.step == "audit":
         report = audit(read_manifest(), load_cache_index())
-        RESULTS.mkdir(exist_ok=True)
-        (RESULTS / "audit.json").write_text(json.dumps(report, indent=1))
+        (RESULTS / "audit").mkdir(parents=True, exist_ok=True)
+        (RESULTS / "audit" / "audit.json").write_text(json.dumps(report, indent=1))
         print(json.dumps({k: v for k, v in report.items() if k != "failed"}, indent=1)[:6000])
     elif args.step == "splits":
         rows = read_manifest()
@@ -460,23 +410,25 @@ def main() -> None:
         drop = {i for group in copies for i in group[1:]}
         # A rerun on the already filtered manifest finds nothing; keep the record of the first.
         if copies:
-            (RESULTS / "within_writer_copies.json").write_text(
+            (RESULTS / "audit" / "within_writer_copies.json").write_text(
                 json.dumps([[rows[i]["path"] for i in g] for g in copies], indent=1)
             )
+        path_writer = {r["path"]: r["writer"] for r in rows}
         rows = [r for i, r in enumerate(rows) if i not in drop]
         with MANIFEST.open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=FIELDS)
             writer.writeheader()
             writer.writerows(rows)
         print(f"dropped {len(drop)} within-writer copies in {len(copies)} groups")
-        report = json.loads((RESULTS / "audit.json").read_text())
-        path_writer = {r["path"]: r["writer"] for r in rows}
+        report = json.loads((RESULTS / "audit" / "audit.json").read_text())
         # Writers sharing a near-identical image stay in one split. Pairs across datasets are
         # reported by the audit for inspection; different collections do not share writers.
         links = [
             (path_writer[p["a"]], path_writer[p["b"]])
             for p in report["near_duplicate_pairs_across_writers"]
-            if path_writer[p["a"]].split("/")[0] == path_writer[p["b"]].split("/")[0]
+            if p["a"] in path_writer
+            and p["b"] in path_writer
+            and path_writer[p["a"]].split("/")[0] == path_writer[p["b"]].split("/")[0]
         ]
         splits = make_splits(rows, links)
         check_splits(rows, splits, links)
@@ -487,7 +439,7 @@ def main() -> None:
         summary = Counter((w.split("/")[0], s) for w, s in splits.items())
         report = {f"{d} {s}": n for (d, s), n in sorted(summary.items())}
         report["writers with evaluation trials"] = len(trials)
-        (RESULTS / "splits_summary.json").write_text(json.dumps(report, indent=1))
+        (RESULTS / "audit" / "splits_summary.json").write_text(json.dumps(report, indent=1))
         print(sorted(summary.items()), len(trials), "evaluation writers")
     elif args.step == "sheets":
         rows = read_manifest()

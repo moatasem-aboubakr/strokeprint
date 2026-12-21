@@ -277,3 +277,16 @@ def test_no_network_gives_no_lan_address(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", unreachable)
     assert server.lan_address() is None
+
+
+def test_idle_references_are_released_without_new_traffic(app_model, monkeypatch):
+    import time
+
+    monkeypatch.setattr(server, "SESSION_SECONDS", 0.05)
+    with TestClient(server.app) as client:
+        start_over(client)
+        token = client.headers["X-Session"]
+        deadline = time.monotonic() + 2
+        while token in server.state["sessions"] and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert token not in server.state["sessions"]

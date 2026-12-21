@@ -1,6 +1,9 @@
+# /// script
+# dependencies = ["Markdown>=3.7", "playwright>=1.65.3"]
+# ///
 """Render the Markdown report to a print-styled HTML file and a PDF (Chrome via Playwright).
 
-Usage: python build_report.py REPORT_MD OUT_PDF
+Usage: uv run tools/build_report.py REPORT_MD OUT_PDF
 Images are resolved relative to the Markdown file.
 """
 

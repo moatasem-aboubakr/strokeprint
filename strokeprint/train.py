@@ -1,6 +1,7 @@
 """Train the embedding network on training writers with writer-balanced batches."""
 
 import argparse
+import hashlib
 import json
 import random
 import time
@@ -10,10 +11,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
-import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset, Sampler
 
 from strokeprint import data, evaluate
+from strokeprint.cache import cached_image, preprocess_hash
+from strokeprint.losses import contrastive_loss, cotuplet_loss, triplet_loss
 from strokeprint.model import DEVICE, EmbeddingNet, save
 from strokeprint.preprocess import NoSignature, decode, preprocess
 
@@ -74,7 +76,7 @@ class TrainImages(Dataset):
         try:
             image = preprocess(rgb, self.canvas).image
         except NoSignature:
-            image = data.cached_image(self.rows[index]["sha256"], self.canvas)
+            image = cached_image(self.rows[index]["sha256"], self.canvas)
         return torch.from_numpy(image).float().div(255).unsqueeze(0), index
 
 
@@ -97,6 +99,10 @@ class WriterBatches(Sampler):
         for writers in self.by_group.values():
             for w in [w for w, (g, f) in writers.items() if len(g) < 2 or not f]:
                 del writers[w]
+        self.by_group = {g: writers for g, writers in self.by_group.items() if writers}
+        if self.k < 2 or sum(map(len, self.by_group.values())) < self.p:
+            raise ValueError("Need enough eligible writers and at least two genuine samples each")
+        self.members = {g: sorted(writers) for g, writers in self.by_group.items()}
 
     def __len__(self):
         return self.steps
@@ -110,7 +116,7 @@ class WriterBatches(Sampler):
             chosen = set()
             while len(chosen) < self.p:
                 group = rng.choice(groups)
-                writer = rng.choice(sorted(self.by_group[group]))
+                writer = rng.choice(self.members[group])
                 if writer in chosen:
                     continue
                 chosen.add(writer)
@@ -120,62 +126,21 @@ class WriterBatches(Sampler):
             yield batch
 
 
-def pair_masks(writers: torch.Tensor, genuine: torch.Tensor) -> tuple:
-    """positive[a, p]: a and p are two different genuine signatures of one writer.
-    negative[a, n]: n is the writer's forgery or any image of another writer.
-    Forgeries are never anchors or positives; a forgery row has no positives at all."""
-    same = writers[:, None] == writers[None, :]
-    positive = same & genuine[:, None] & genuine[None, :]
-    positive.fill_diagonal_(False)
-    negative = ~(same & genuine[None, :])
-    return positive, negative
+def run_identity(args):
+    """Bind a restart to its original data, preprocessing and training schedule."""
+    return {
+        "args": vars(args),
+        "preprocessing": preprocess_hash(),
+        "inputs": {
+            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in (data.MANIFEST, data.SPLITS, data.TRIALS)
+        },
+    }
 
 
-def triplet_mask(writers: torch.Tensor, genuine: torch.Tensor) -> torch.Tensor:
-    """valid[a, p, n] for every anchor, positive and negative allowed by `pair_masks`."""
-    positive, negative = pair_masks(writers, genuine)
-    return positive[:, :, None] & negative[:, None, :]
-
-
-def triplet_loss(emb, writers, genuine, margin):
-    """Batch-all triplet loss on cosine distance over the triplets of `triplet_mask`."""
-    dist = 1 - emb @ emb.T
-    valid = triplet_mask(writers, genuine)
-    losses = F.relu(dist[:, :, None] - dist[:, None, :] + margin)[valid]
-    active = losses > 1e-6
-    return losses[active].mean() if active.any() else losses.sum() * 0, active.float().mean()
-
-
-def cotuplet_loss(emb, writers, genuine, delta):
-    """Co-tuplet loss of MS-SigNet (Huang and Lu, Eq. 15) on squared distances of normalised
-    embeddings. For each genuine anchor: positives are the writer's other genuine signatures,
-    negatives are its forgeries and other writers' images. Positives farther than the hardest
-    negative minus delta, and negatives nearer than the hardest positive plus delta, enter
-    log(1 + sum exp(d+ - d-_hardest) + sum exp(d+_hardest - d-))."""
-    dist = (2 - 2 * emb @ emb.T).clamp_min(0)
-    positive, negative = pair_masks(writers, genuine)
-    losses, active = [], []
-    for a in torch.nonzero(genuine & positive.any(dim=1)).flatten():
-        d_pos, d_neg = dist[a][positive[a]], dist[a][negative[a]]
-        hardest_pos, hardest_neg = d_pos.max(), d_neg.min()
-        mined_pos = d_pos[d_pos >= hardest_neg - delta]
-        mined_neg = d_neg[d_neg <= hardest_pos + delta]
-        terms = torch.cat([mined_pos - hardest_neg, hardest_pos - mined_neg])
-        losses.append(torch.log1p(torch.exp(terms).sum()) if len(terms) else d_pos.sum() * 0)
-        active.append(float(len(terms) > 0))
-    return torch.stack(losses).mean(), torch.tensor(np.mean(active))
-
-
-def contrastive_loss(emb, writers, genuine, margin):
-    """Dey et al.'s pairs: two genuine signatures of a writer are similar; a genuine signature
-    and a skilled forgery of the same writer are dissimilar."""
-    dist = torch.cdist(emb, emb)
-    same = writers[:, None] == writers[None, :]
-    upper = torch.triu(torch.ones_like(same), diagonal=1)
-    similar = same & genuine[:, None] & genuine[None, :] & upper
-    dissimilar = same & genuine[:, None] & ~genuine[None, :]
-    loss = dist[similar].pow(2).mean() + F.relu(margin - dist[dissimilar]).pow(2).mean()
-    return loss, (dist[dissimilar] < margin).float().mean()
+def check_resume(checkpoint, identity):
+    if checkpoint.get("identity") != identity:
+        raise ValueError("Checkpoint configuration or data changed or unknown. Use a new --name.")
 
 
 def main() -> None:
@@ -199,6 +164,13 @@ def main() -> None:
     device = DEVICE
     rows = data.read_manifest()
     splits = json.loads(data.SPLITS.read_text())
+    data.check_splits(rows, splits, [])
+    identity = run_identity(args)
+    last = run / "last.pth"
+    checkpoint = None
+    if last.exists():
+        checkpoint = torch.load(last, map_location="cpu", weights_only=True)
+        check_resume(checkpoint, identity)
     # A forger who also forged validation, test or held-out writers would teach the network
     # that forger's hand: their forgeries are left out of training (UTSig's single skilled
     # forger, most SigComp2011 forgers).
@@ -239,13 +211,13 @@ def main() -> None:
         TrainImages(train_rows, canvas, args.seed),
         batch_sampler=sampler,
         num_workers=args.workers,
-        persistent_workers=True,
-        prefetch_factor=4,
+        persistent_workers=args.workers > 0,
+        prefetch_factor=4 if args.workers else None,
     )
     dataset = loader.dataset
     sheet = [
         np.hstack(
-            [data.cached_image(train_rows[i]["sha256"], canvas)]
+            [cached_image(train_rows[i]["sha256"], canvas)]
             + [(dataset[(i, d)][0][0].numpy() * 255).astype(np.uint8) for d in range(2)]
         )
         for i in range(0, len(train_rows), len(train_rows) // 6)[:6]
@@ -263,15 +235,13 @@ def main() -> None:
     }[args.loss]
 
     start_epoch, best, step = 0, -1.0, 0
-    last = run / "last.pth"
-    if last.exists():
-        checkpoint = torch.load(last, map_location="cpu", weights_only=True)
+    if checkpoint is not None:
         net.load_state_dict(checkpoint["state"])
         optimiser.load_state_dict(checkpoint["optimiser"])
         scheduler.load_state_dict(checkpoint["scheduler"])
         start_epoch, best, step = checkpoint["epoch"] + 1, checkpoint["best"], checkpoint["step"]
         sampler.epoch = start_epoch
-    log = (run / "log.jsonl").open("a")
+    log = run / "log.jsonl"
     for epoch in range(start_epoch, args.epochs):
         net.train()
         began = time.perf_counter()
@@ -306,15 +276,17 @@ def main() -> None:
             **report,
         }
         print(json.dumps(entry), flush=True)
-        log.write(json.dumps(entry) + "\n")
-        log.flush()
+        with log.open("a") as stream:
+            stream.write(json.dumps(entry) + "\n")
         score = report["selection_gar_at_1pct"]
         extra = {"canvas": list(canvas), "epoch": epoch, "args": vars(args)}
         if score > best:
             best = score
             save(net, run / "best.pth", {**extra, "validation": report})
+        temporary = last.with_suffix(".tmp")
         torch.save(
             {
+                "identity": identity,
                 "state": net.state_dict(),
                 "optimiser": optimiser.state_dict(),
                 "scheduler": scheduler.state_dict(),
@@ -322,14 +294,15 @@ def main() -> None:
                 "best": best,
                 "step": step,
             },
-            last,
+            temporary,
         )
+        temporary.replace(last)
     save(
         net,
         run / "final.pth",
         {"canvas": list(canvas), "epoch": args.epochs - 1, "args": vars(args)},
     )
-    summary = [json.loads(line) for line in (run / "log.jsonl").read_text().splitlines()]
+    summary = [json.loads(line) for line in log.read_text().splitlines()]
     left_out = [
         r for r in rows if splits[r["writer"]] == "train" and r["forger"] in evaluation_forgers
     ]
@@ -341,8 +314,9 @@ def main() -> None:
         "forgeries_left_out_by_dataset": dict(Counter(r["dataset"] for r in left_out)),
         "forgers_also_in_evaluation_splits": len(evaluation_forgers),
     }
-    data.RESULTS.mkdir(exist_ok=True)
-    (data.RESULTS / f"train_{args.name}.json").write_text(
+    output = data.RESULTS / "training"
+    output.mkdir(parents=True, exist_ok=True)
+    (output / f"train_{args.name}.json").write_text(
         json.dumps(
             {"args": vars(args), "training_data": training_data, "epochs": summary, "best": best},
             indent=1,

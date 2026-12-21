@@ -1,0 +1,77 @@
+  :root {
+    --ink: #101828; --muted: #475467; --line: #d0d5dd; --dash: #8c8c8c; --page: #f4f5f7; --surface: #fff;
+    --accent: #0b57d0; --accent-soft: #eaf1fd;
+    --same: #146c2e; --same-soft: #e7f4eb;
+    --different: #b3261e; --different-soft: #fcebea;
+    --unsure: #8a5300; --unsure-soft: #fcf1df;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  header, main, footer { max-width: 58rem; margin: 0 auto; padding: 0 1rem; }
+  header { padding-top: 1.5rem; }
+  h1 { font-size: 1.5rem; letter-spacing: -0.015em; margin: 0; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; }
+  .mark { width: 2rem; height: 2rem; flex: none; }
+  .tagline { color: var(--muted); margin: 0.25rem 0 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.125rem; margin: 1rem 0; }
+  h2 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.125rem; margin: 0 0 0.35rem; }
+  .step { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.875rem; }
+  .hint { color: var(--muted); margin: 0 0 1rem; }
+  .slots { display: grid; gap: 0.75rem; }
+  @media (min-width: 46rem) { .slots { grid-template-columns: repeat(3, 1fr); } }
+  .slot { position: relative; display: flex; flex-direction: column; gap: 0.5rem; min-height: 5.75rem; padding: 0.8rem; border: 2px dashed var(--dash); border-radius: 12px; background: var(--surface); cursor: pointer; }
+  .slot.filled { border-style: solid; }
+  .slot.good { border-color: var(--same); }
+  .slot.bad { border-color: var(--different); }
+  .slot.over, .primary.over { outline: 3px solid var(--accent); background: var(--accent-soft); }
+  .slot-name { font-weight: 600; }
+  .slot-hint, .slot-note { color: var(--muted); font-size: 0.9375rem; }
+  .slot.filled .slot-hint { display: none; }
+  .slot.good .slot-note { color: var(--same); font-weight: 600; }
+  .slot.good .slot-note::before { content: "\2713  "; }
+  .slot.bad .slot-note { color: var(--different); }
+  .slot.busy .slot-note::before, .working:not(:empty)::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.1em; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  .mouse { display: none; }
+  @media (hover: hover) and (pointer: fine) { .mouse { display: inline; } .touch { display: none; } }
+  .crop { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: contain; background: #000; border-radius: 8px; }
+  /* Invisible but still focusable, so the camera or file picker opens from the keyboard too. */
+  input[type=file] { position: absolute; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; }
+  label:has(input:focus-visible), button:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  #agreement { min-height: 1.45em; margin: 0.9rem 0 0; font-weight: 600; }
+  #agreement.good { color: var(--same); }
+  #agreement.bad { color: var(--different); }
+  .primary { position: relative; display: block; padding: 1rem; border-radius: 12px; background: var(--accent); color: #fff; font-size: 1.0625rem; font-weight: 600; text-align: center; cursor: pointer; }
+  .primary.over { color: var(--ink); }
+  .verdict { display: flex; gap: 0.75rem; align-items: flex-start; margin-top: 1rem; padding: 0.9rem 1rem; border-radius: 12px; background: var(--page); }
+  .verdict::before { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; color: #fff; font-weight: 700; background: var(--muted); content: "!"; }
+  .verdict.same { background: var(--same-soft); }
+  .verdict.same::before { background: var(--same); content: "\2713"; }
+  .verdict.different { background: var(--different-soft); }
+  .verdict.different::before { background: var(--different); content: "\2715"; }
+  .verdict.not_sure { background: var(--unsure-soft); }
+  .verdict.not_sure::before { background: var(--unsure); content: "?"; }
+  #verdict { margin: 0; font-size: 1.25rem; font-weight: 700; }
+  #verdict:focus { outline: none; }
+  .verdict.same #verdict { color: var(--same); }
+  .verdict.different #verdict { color: var(--different); }
+  .verdict.not_sure #verdict { color: var(--unsure); }
+  #verdict-detail { margin: 0.2rem 0 0; }
+  #verdict-detail:empty { display: none; }
+  .compared { margin-top: 0.75rem; }
+  #query, #refs { max-width: 34rem; }
+  .compared h3 { font-size: 0.9375rem; color: var(--muted); font-weight: 600; margin: 0.75rem 0 0.4rem; }
+  #refs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+  #notice { margin: 1rem 0 0; padding: 0.75rem 1rem; border-radius: 10px; background: var(--different-soft); color: var(--different); font-weight: 600; }
+  #notice:empty { padding: 0; margin: 0; }
+  .working { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); margin: 0; padding: 0.6rem 1rem; border-radius: 999px; background: var(--ink); color: #fff; font-size: 0.9375rem; box-shadow: 0 4px 14px rgba(16, 24, 40, 0.2); pointer-events: none; }
+  .working:empty { padding: 0; box-shadow: none; }
+  footer { padding-bottom: 5rem; color: var(--muted); }
+  .secondary { min-height: 2.75rem; padding: 0.6rem 1.1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  details { margin-top: 1.25rem; }
+  summary { min-height: 2.75rem; display: flex; align-items: center; color: var(--ink); font-weight: 600; cursor: pointer; }
+  details ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+  details li { margin-bottom: 0.4rem; }
+  .privacy { margin-top: 1rem; font-size: 0.9375rem; }
