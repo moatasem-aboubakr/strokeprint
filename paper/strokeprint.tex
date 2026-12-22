@@ -1,19 +1,15 @@
-\documentclass[12pt,letterpaper]{article}
-\usepackage[margin=0.9in]{geometry}
+\documentclass[conference,letterpaper]{IEEEtran}
 \usepackage{amsmath}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
-\setlength{\emergencystretch}{1.5em}
-\newcommand{\topic}[1]{\textbf{#1.}\enspace}
 \newcommand{\pct}{\%}
-\title{\vspace{-3em}Strokeprint: Three-Reference Verification\\of Offline Handwritten Signatures}
-\author{Moatasem Elgharbawy}
-\date{}
+
+\title{Strokeprint: Three-Reference Verification\\of Offline Handwritten Signatures}
+\author{\IEEEauthorblockN{Moatasem Elgharbawy}}
+
 \begin{document}
 \maketitle
-\vspace{-3.5em}
 
-\topic{Abstract}Can a model distinguish a new signing from a practiced imitation
+\begin{abstract}
+Can a model distinguish a new signing from a practiced imitation
 when only three examples of an unseen writer are available? We train a residual
 encoder on genuine and forged signatures and use agreement among the references
 to adjust the score. We evaluate on 96 unseen target writers and on 123 writers
@@ -22,8 +18,13 @@ skilled equal error rate from 17.55\pct\ to 11.95\pct\ on the pooled test
 and from 22.76\pct\ to 15.68\pct\ on the external set. Frozen thresholds
 accepted fewer than 0.6\pct\ of targeted attempts on each set, but deferred
 60.92\pct\ and 70.08\pct\ of genuine attempts, respectively.
+\end{abstract}
 
-\section{Task and approach}
+\begin{IEEEkeywords}
+offline signature verification, metric learning, forgery detection, writer-independent verification
+\end{IEEEkeywords}
+
+\section{Introduction}
 An offline verifier sees the ink left on a page. It cannot observe speed or pen
 pressure. A random impostor supplies a different person's genuine signature,
 whereas a skilled forger tries to reproduce the target. We measure these attacks
@@ -32,7 +33,9 @@ that a verifier can recognize a practiced imitation. Following work on transfera
 we learn one representation for all writers. Verification requires no fitting to
 the person who supplies the references.
 
-\topic{Representation}We estimate the local paper intensity in each color channel
+\section{Method}
+\subsection{Representation}
+We estimate the local paper intensity in each color channel
 by morphological closing and divide out the background. Otsu's threshold and a
 robust estimate of paper noise identify strong ink. Connected weak strokes are
 retained. We remove specks relative to estimated stroke width and center the mask
@@ -43,21 +46,22 @@ standard deviation 0.226 and repeated across channels. A ResNet-18 \cite{he}
 initialized on ImageNet feeds a linear layer and unit normalization, giving a
 256-dimensional vector.
 
-\topic{Training objective}For each genuine anchor $a$ and another genuine
+\subsection{Training Objective}
+For each genuine anchor $a$ and another genuine
 signature $p$ of the same writer, let $s_{ij}$ be the inner product of the unit
 vectors. Negatives $N_a$ include forgeries of that writer and all samples of
 other writers in the batch. We average a margin variant of multi-negative
 ranking \cite{sohn} over ordered positive pairs:
-\[
+\begin{equation}
  L_{ap}=\log\left(1+\sum_{n\in N_a}
        \exp\left(\frac{s_{an}-s_{ap}+0.15}{0.07}\right)\right).
-\]
+\end{equation}
 The exponential gives closer impostors more influence. Forgeries never serve
 as anchors or positives.
 
-\newpage
-\section{Experimental protocol}
-\topic{Data separation}We discard conflicting byte-identical samples and retain
+\section{Experimental Protocol}
+\subsection{Data Separation}
+We discard conflicting byte-identical samples and retain
 one copy per exact duplicate group. Within each writer we merge connected
 components of masks whose intersection over union exceeds 0.8. Writers linked
 by a 128-bit difference hash within one bit share a partition. We shuffle
@@ -67,8 +71,12 @@ For SigComp2011 we repartition only the Dutch offline test archive.
 The skilled category denotes a targeted forgery, including both Simple and
 Skilled UTSig folders. Table~\ref{tab:data} gives target writer counts.
 
-\begin{table}[h]
+\begin{table}[!t]
+\caption{Partitions after deduplication. The training column precedes sampler exclusions.}
+\label{tab:data}
 \centering
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
 \begin{tabular}{lrrrr}
 \hline
 Collection & Train & Validation & Test & External\\ \hline
@@ -81,11 +89,10 @@ SOHI \cite{bayan} & --- & --- & --- & 123\\ \hline
 Total & 291 & 97 & 96 & 123\\
 Images & 15,433 & 5,135 & 5,094 & 3,890\\ \hline
 \end{tabular}
-\caption{Partitions after deduplication. The training column precedes sampler exclusions.}
-\label{tab:data}
 \end{table}
 
-\topic{Sampling}We exclude opposite-hand samples and any identified forger
+\subsection{Sampling}
+We exclude opposite-hand samples and any identified forger
 who also appears in an evaluation partition. Of the assigned training writers,
 281 have enough genuine signatures and at least one eligible forgery, leaving
 14,285 available images. We sample a collection group uniformly, then a writer,
@@ -95,7 +102,8 @@ sampled with replacement. Augmentation rotates by up to $4^\circ$, translates
 by up to 2\pct\ per axis and scales by 0.90--1.02. With probability 0.30 we
 apply erosion or dilation with a $2\times2$ kernel, skipping empty results.
 
-\topic{Optimization}We use seed 0, AdamW with weight decay 0.01, and a
+\subsection{Optimization}
+We use seed 0, AdamW with weight decay 0.01, and a
 one-cycle cosine schedule with a 10\pct\ warm-up. Peak learning rates are
 0.00015 for the encoder and 0.0015 for the projection. The first 60 updates
 freeze the encoder and its batch statistics. After each of five epochs of
@@ -103,33 +111,39 @@ freeze the encoder and its batch statistics. After each of five epochs of
 target on validation writers, weighting collection groups equally. We select
 the highest value and freeze the weights before calibration.
 
-\topic{Selection}On Apple M5 with PyTorch 2.15 and MPS, genuine acceptance
+\subsection{Selection}
+On Apple M5 with PyTorch 2.15 and MPS, genuine acceptance
 at the selection target was 21.14, 23.71, 30.37, 31.22 and 30.47\pct\ across
 epochs. Epoch four won even though epoch five reduced pooled validation EER
 from 14.85 to 14.62\pct. The relevant operating region is the low false
 acceptance tail. The experiment uses a single training seed.
 
-\newpage
-\section{Verification and results}
-\topic{Scoring}For each evaluation writer, seed 1 generates ten draws of three
-distinct genuine references. Each draw uses all remaining genuine signatures,
+\section{Verification and Results}
+\subsection{Scoring}
+Using seed 1, we generate ten draws per evaluation writer. Each draw uses three
+distinct genuine references. Queries include all remaining genuine signatures,
 all eligible target forgeries and an equal number of random impostor attempts
 from that collection and partition. Given a query $q$ and references $r_i$,
 the score is
-\[
+\begin{equation}
  S(q,R)=\frac{1}{3}\sum_{i=1}^{3}s_{qr_i}
         -\frac{1}{6}\sum_{1\leq i<j\leq3}s_{r_i r_j}.
-\]
+\end{equation}
 Tightly matching references therefore demand higher query similarity.
 Our baseline uses only the first reference on the same queries.
 
-\topic{Discrimination}We sweep all distinct scores and report the average of
+\subsection{Discrimination}
+We sweep all distinct scores and report the average of
 false acceptance and false rejection at their closest crossing (EER).
-These thresholds describe score separation and are never deployed. All
-reference draws contribute, including those the app would reject.
+These thresholds describe score separation and are never deployed.
+Table~\ref{tab:eer} covers all reference draws, even those the app would reject.
 
-\begin{table}[h]
+\begin{table}[!t]
+\caption{Equal error rates in percent. Lower is better.}
+\label{tab:eer}
 \centering
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
 \begin{tabular}{lrrr}
 \hline
 & \multicolumn{2}{c}{Skilled EER} & Random EER\\
@@ -142,10 +156,10 @@ UTSig & 27.35 & 20.72 & 3.82\\ \hline
 Pooled test & 17.55 & 11.95 & 4.07\\
 External SOHI & 22.76 & 15.68 & 3.06\\ \hline
 \end{tabular}
-\caption{Equal error rates in percent. Lower is better.}
 \end{table}
 
-\topic{Calibration}We reject a reference set when its minimum pairwise
+\subsection{Calibration}
+We reject a reference set when its minimum pairwise
 similarity falls below the weighted validation fifth percentile or its maximum
 exceeds the largest similarity between distinct genuine validation samples
 of one writer. For accepted sets, we use the second percentile of genuine
@@ -161,24 +175,29 @@ scores below 0.15716. Reference pair similarities must lie between
 after screening. The target is a calibration criterion, not a guarantee
 on another population.
 
-\topic{Reproduction}The SHA-256 prefixes for the 29,552-row manifest,
-writer assignments and trial definitions are \texttt{0788530b79cb52f4},
-\texttt{bd1acf984d029e54} and \texttt{193209c767439ec7}, respectively.
-The checkpoint stores the input hashes. Calibration and evaluation check
-them to prevent reuse after an accidental repartition.
+\subsection{Reproducibility}
+The checkpoint records SHA-256 hashes of the data files. The
+29,552-row manifest has prefix 0788530b79cb52f4, the writer
+assignments have prefix bd1acf984d029e54, and the trial definitions
+have prefix 193209c767439ec7. Calibration and evaluation verify the
+full hashes to detect accidental changes to the partitions.
 
-\newpage
-\section{Decisions on unseen writers}
-The following rates use the frozen CPU thresholds. Each retained query
+\section{Decisions on Unseen Writers}
+The rates in Table~\ref{tab:decisions} use the frozen CPU thresholds. Each retained query
 counts once per draw. We resample target writers with replacement 300 times,
 keeping all their trials together. Brackets give the 2.5th and 97.5th
 percentiles of the resulting acceptance rates.
 
-\begin{table}[h]
+\begin{table}[!t]
+\caption{Decisions in percent after reference screening. An uncertain
+answer counts as neither an acceptance nor a rejection.}
+\label{tab:decisions}
 \centering
-\begin{tabular}{llrrrr}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}llrrrr@{}}
 \hline
-Set & Query & Trials & Same [95\pct\ interval] & Unsure & Different\\ \hline
+Set & Query & Trials & Same [95\pct\ CI] & Unsure & Diff.\\ \hline
 Test & Genuine & 19,223 & 37.73 [33.23, 43.49] & 60.92 & 1.36\\
  & Skilled & 26,830 & 0.57 [0.19, 1.08] & 37.88 & 61.55\\
  & Random & 26,830 & 0.02 [0.00, 0.05] & 8.14 & 91.84\\ \hline
@@ -186,8 +205,6 @@ SOHI & Genuine & 15,176 & 27.75 [24.45, 31.61] & 70.08 & 2.17\\
  & Skilled & 19,108 & 0.52 [0.17, 0.98] & 55.64 & 43.84\\
  & Random & 19,108 & 0.00 [0.00, 0.00] & 4.05 & 95.95\\ \hline
 \end{tabular}
-\caption{Decisions in percent after reference screening. An uncertain
-answer counts as neither an acceptance nor a rejection.}
 \end{table}
 
 Reference screening retained 938 of 960 test draws and 1,198 of 1,230
@@ -195,20 +212,21 @@ external draws. The model accepted 153 targeted attempts on the test set
 and 99 on SOHI. No random SOHI attempt was accepted, so the empirical
 bootstrap interval collapses to zero. This cannot rule out future errors.
 
-\topic{Interpretation}Three references improved skilled EER in every
+\subsection{Interpretation}
+Three references improved skilled EER in every
 collection. The comparison changes both the number of references and the
 score adjustment, so it cannot isolate their individual effects. The gap
 between random and skilled EER was widest on UTSig. Its 23 writers
 accounted for 107 of the 153 accepted targeted attempts. Aggregate rates
 therefore conceal substantial variation between collections.
 
-\topic{Practical cost}On SOHI, genuine acceptance fell by 9.98 percentage
+\subsection{Practical Cost}
+On SOHI, genuine acceptance fell by 9.98 percentage
 points relative to the pooled test. Most of the difference went to the
 uncertain outcome. The system would frequently request another signing
 even from a genuine writer. Reporting accuracy only on decisive responses
 would hide this burden.
 
-\newpage
 \section{Limitations}
 The evaluation uses digitized signatures. The application separately checks
 for clipping, page outlines, blur, scale and contrast. We use validation
@@ -232,10 +250,8 @@ use is the proportion of genuine attempts left unresolved. A prospective
 study should measure repeat signings, camera variation and deliberate
 imitation on a new population before considering deployment.
 
-\begingroup
-\setlength{\parskip}{0pt}
+\newpage
 \begin{thebibliography}{9}
-\setlength{\itemsep}{2pt}
 \bibitem{hafemann} L. G. Hafemann, R. Sabourin and L. S. Oliveira.
 Learning features for offline handwritten signature verification using deep
 convolutional neural networks. Pattern Recognition, 2017.
@@ -255,5 +271,4 @@ A Persian offline signature dataset. IET Biometrics, 2016.
 \bibitem{bayan} S. K. Bayan, S. W. Rahman, D. Kalita and S. P. Medhi.
 SOHI. Mendeley Data, v1, 2026. DOI 10.17632/mvdb8by7yv.1. CC BY 4.0.
 \end{thebibliography}
-\endgroup
 \end{document}
