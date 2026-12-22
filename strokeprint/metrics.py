@@ -80,3 +80,30 @@ def weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> floa
     cumulative = np.cumsum(weights[order]) / weights.sum()
     cumulative[-1] = 1.0
     return float(values[order[np.searchsorted(cumulative, q)]])
+
+
+def roc(genuine: np.ndarray, attacks: np.ndarray):
+    """Sweep tied scores together, starting with all queries refused."""
+    if not len(genuine) or not len(attacks):
+        raise ValueError("ROC requires both query classes")
+    thresholds = np.unique(np.concatenate([genuine, attacks]))[::-1]
+    if not np.isfinite(thresholds).all():
+        raise ValueError("Nonfinite scores")
+
+    def accepted(values):
+        return np.r_[0.0, 1.0 - np.searchsorted(np.sort(values), thresholds) / len(values)]
+
+    return accepted(attacks), accepted(genuine)
+
+
+def discrimination(genuine, attacks):
+    """Report empirical operating points. These sweeps do not set app thresholds."""
+    far, gar = roc(genuine, attacks)
+    return {
+        "auc": float(np.trapezoid(gar, far)),
+        "tar_at_far": {
+            str(p): float(gar[far <= p + 1e-12].max())
+            for p in (0.001, 0.005, 0.01, 0.05)
+            if len(attacks) * p >= 1
+        },
+    }

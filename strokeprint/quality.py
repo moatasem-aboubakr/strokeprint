@@ -34,6 +34,11 @@ def outline(canonical: np.ndarray) -> float:
     return min(float(side.mean()) for side in sides)
 
 
+def sharpness(measurements):
+    """Avoid a second size penalty for crops enlarged onto the model canvas."""
+    return measurements["sharpness"] * max(1.0, measurements.get("canvas_scale", 1.0))
+
+
 def photo_problem(measurements: dict, limits: dict) -> str | None:
     """The first reason a photo is unusable, or None. Limits come from calibrate.py."""
     if measurements["touches_edge"]:
@@ -42,7 +47,7 @@ def photo_problem(measurements: dict, limits: dict) -> str | None:
         return "paper_edge"
     if measurements["box_long_side_px"] < limits["min_box_long_side_px"]:
         return "too_small"
-    if measurements["sharpness"] < limits["min_sharpness"]:
+    if sharpness(measurements) < limits["min_sharpness"]:
         return "blurry"
     if measurements["contrast_to_noise"] < limits["min_contrast_to_noise"]:
         return "faint"

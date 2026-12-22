@@ -1,6 +1,6 @@
 [project]
 name = "strokeprint"
-version = "0.2.0"
+version = "0.3.0"
 description = "Signature verification from phone photos: compares a signature with three references and answers Same, Different or Not sure."
 requires-python = ">=3.12,<3.13"
 dependencies = [

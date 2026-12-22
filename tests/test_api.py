@@ -117,7 +117,7 @@ def test_each_verdict_is_reachable(client, writers):
         for i in (
             [j for j in t["genuine"] if j not in t["references"][0]] + t["skilled"] + t["random"]
         ):
-            photo = verifier.photo(decode(Path(rows[i]["path"])))
+            photo = verifier.photo(decode(jpeg(rows[i]["path"])))
             if photo.problem:
                 continue
             s = verifier.score(embeddings, photo.embedding)
@@ -193,3 +193,45 @@ def test_app_verdicts_on_validation_writers_give_the_outcome_shares_calibration_
         for outcome, share in point[kind].items():
             measured = np.average(verdicts[here] == outcome, weights=weights)
             assert measured == pytest.approx(share, abs=1e-3), (kind, outcome)
+
+
+def test_arabic_attempts_use_the_calibrated_model(client, writers):
+    """Exercise genuine and imitation uploads without assuming either is classified correctly."""
+    rows, val = writers
+    verifier = server.verifier()
+    checked = set()
+    for trial in val:
+        if rows[trial["genuine"][0]]["dataset"] != "arabic":
+            continue
+        for refs in trial["references"]:
+            start_over(client)
+            if not enrol(client, [rows[i]["path"] for i in refs])["ready"]:
+                continue
+            enrolled = server.state["sessions"][client.headers["X-Session"]].references
+            for kind in ("genuine", "skilled"):
+                if kind in checked:
+                    continue
+                for i in trial[kind]:
+                    if i in refs:
+                        continue
+                    image = jpeg(rows[i]["path"])
+                    photo = verifier.photo(decode(image))
+                    response = client.post("/api/check", content=image).json()
+                    if photo.problem:
+                        assert not response["ok"]
+                        continue
+                    assert response["verdict"] == verifier.verdict(
+                        [p.embedding for p in enrolled], photo.embedding
+                    )
+                    checked.add(kind)
+                    break
+            if len(checked) == 2:
+                return
+    pytest.fail(f"Insufficient usable Arabic attempts: {checked}")
+
+
+def test_replaying_an_enrolled_photo_requests_a_new_signing(client, writers):
+    _, refs = find_agreeing_writer(client, *writers)
+    response = client.post("/api/check", content=jpeg(refs[0])).json()
+    assert not response["ok"]
+    assert "reference photo" in response["problem"]

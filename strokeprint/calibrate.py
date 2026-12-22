@@ -2,9 +2,9 @@
 
 import argparse
 import json
+import random
 import shutil
-from concurrent.futures import ThreadPoolExecutor
-from functools import partial
+from collections import defaultdict
 from pathlib import Path
 
 import cv2
@@ -14,62 +14,61 @@ import torch
 from strokeprint import data, evaluate, quality
 from strokeprint.cache import cached_image, load_cache_index, preprocess_hash
 from strokeprint.evaluate import GENUINE_REJECT, group_weights
-from strokeprint.metrics import BOOTSTRAP, bootstrap, weighted_quantile
+from strokeprint.metrics import BOOTSTRAP, weighted_quantile
 from strokeprint.model import load
-from strokeprint.preprocess import NoSignature, decode, preprocess
-from strokeprint.verify import THRESHOLDS, WEIGHTS, file_hash, scores
+from strokeprint.verify import THRESHOLDS, WEIGHTS, file_hash
 
 AGREEMENT_PASS = 0.95
-# Degradations swept to derive the photo limits, mildest first, on this many validation writers.
-SWEEP_WRITERS = 30
-SWEEPS = {
-    "blur": [0.0, 1.5, 3.0, 5.0, 8.0],
-    "shrink": [1.0, 0.4, 0.2, 0.12, 0.07],
-    "low_light": [0.0, 0.5, 0.7, 0.85, 0.93],
-}
-LIMIT_OF = {"blur": "sharpness", "shrink": "box_long_side_px", "low_light": "contrast_to_noise"}
-LIMIT_NAME = {
-    "blur": "min_sharpness",
-    "shrink": "min_box_long_side_px",
-    "low_light": "min_contrast_to_noise",
-}
 
 
 def bootstrap_threshold(scores, writers, groups, far: float) -> float:
     """Lowest threshold whose 95th-percentile skilled acceptance over writer resamples is at
     most far, so the target holds with margin for which writers happened to be drawn."""
-    _, writer_of_row = np.unique(writers, return_inverse=True)
-    n = writer_of_row.max() + 1
-    base = group_weights(groups)
-    # Reverse cumulative weights avoid a dense trials-by-threshold matrix.
-    order = np.argsort(scores)
-    candidates, first = np.unique(scores[order], return_index=True)
+    # Preserve equal collection weights in every replicate. Resample complete
+    # writers within each collection, not individual (correlated) reference draws.
     rng = np.random.default_rng(0)
-    accepted = np.empty((BOOTSTRAP, len(candidates)))
-    for b in range(BOOTSTRAP):
-        counts = np.bincount(rng.integers(n, size=n), minlength=n)[writer_of_row]
-        weights = (base * counts)[order]
-        accepted[b] = np.cumsum(weights[::-1])[::-1][first] / weights.sum()
-    upper = np.percentile(accepted, 95, axis=0)
-    passing = np.flatnonzero(upper <= far + 1e-12)
-    return (
-        float(candidates[passing[0]])
-        if len(passing)
-        else float(np.nextafter(float(scores.max()), np.inf))
+    chunks = []
+    for group in np.unique(groups):
+        idx = np.flatnonzero(groups == group)
+        names, owner = np.unique(writers[idx], return_inverse=True)
+        n = len(names)
+        counts = rng.multinomial(n, np.full(n, 1 / n), size=BOOTSTRAP)
+        denom = counts @ np.bincount(owner)
+        chunks.append((idx, owner, counts, denom))
+
+    def upper(t):
+        rates = []
+        for idx, owner, counts, denom in chunks:
+            accepts = np.bincount(owner, weights=scores[idx] >= t, minlength=counts.shape[1])
+            rates.append((counts @ accepts) / denom)
+        return np.percentile(np.mean(rates, axis=0), 95)
+
+    candidates = np.unique(scores.astype(float))
+    lo, hi = 0, len(candidates)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if upper(candidates[mid]) <= far + 1e-12:
+            hi = mid
+        else:
+            lo = mid + 1
+    return float(candidates[lo] if lo < len(candidates) else np.nextafter(candidates[-1], np.inf))
+
+
+def decision_point(kept):
+    genuine, targeted = kept["kind"] == "genuine", kept["kind"] == "skilled"
+    scores = kept["score"]
+    known = targeted & (kept["group"] != "arabic")
+    t_accept = max(
+        bootstrap_threshold(scores[m], kept["writer"][m], kept["group"][m], evaluate.SELECTION_FAR)
+        for m in (targeted, known)
+        if m.any()
     )
-
-
-def degrade(rgb: np.ndarray, kind: str, level: float, rng: np.random.Generator) -> np.ndarray:
-    if kind == "blur" and level > 0:
-        return cv2.GaussianBlur(rgb, (0, 0), level)
-    if kind == "shrink" and level < 1:
-        size = (max(8, round(rgb.shape[1] * level)), max(8, round(rgb.shape[0] * level)))
-        return cv2.resize(rgb, size, interpolation=cv2.INTER_AREA)
-    if kind == "low_light" and level > 0:
-        dark = rgb.astype(np.float32) * (1 - level)
-        noisy = dark + rng.normal(0, 4.0, rgb.shape)
-        return np.clip(noisy, 0, 255).astype(np.uint8)
-    return rgb
+    t_reject = weighted_quantile(
+        scores[genuine], group_weights(kept["group"][genuine]), GENUINE_REJECT
+    )
+    if not np.isfinite([t_accept, t_reject]).all() or t_reject >= t_accept:
+        raise ValueError("Check calibration data and split assignments")
+    return {"t_accept": t_accept, "t_reject": t_reject}
 
 
 def copy_limit(embeddings, trials) -> float:
@@ -87,68 +86,66 @@ def copy_limit(embeddings, trials) -> float:
     return highest
 
 
-def degraded_photo(case, kind, level):
-    i, _, _, _, rgb = case
-    try:
-        return preprocess(degrade(rgb, kind, level, np.random.default_rng(i)))
-    except NoSignature:
-        return None
+def forgery_direction(net, device, rows, splits):
+    """Mean genuine minus imitation embedding, with four examples per class per writer."""
+    from strokeprint.train import WriterBatches
+
+    train = [r for r in rows if splits[r["writer"]] == "train" and r["kind"] != "opposite_hand"]
+    sampler = WriterBatches(train, 4, 4, 1, 0)
+    rng = random.Random(0)
+    shas = []
+    for members in sampler.by_group.values():
+        for g, f in members.values():
+            if len(f) >= 4:
+                shas.extend(train[i]["sha256"] for i in rng.sample(g, 4) + rng.sample(f, 4))
+    vectors = evaluate.embed(net, shas, net.canvas, device).reshape(-1, 8, 256)
+    direction = (vectors[:, :4] - vectors[:, 4:]).reshape(-1, 256).mean(0)
+    return direction / max(np.linalg.norm(direction), 1e-8)
 
 
-def photo_limits(net, device, rows, trials, embeddings, t_accept, measured) -> dict:
-    """Stop each sweep when the response leaves the clean writer-bootstrap interval."""
-    chosen = sorted(trials)[:: max(1, len(trials) // SWEEP_WRITERS)][:SWEEP_WRITERS]
-    cases = []
-    for writer in chosen:
-        trial = trials[writer]
-        refs = trial["references"][0]
-        reference = np.stack([embeddings[i] for i in refs])
-        queries = [i for i in trial["genuine"] if i not in refs][:6] + trial["skilled"][:6]
-        for i in queries:
-            cases.append(
-                (i, writer, reference, rows[i]["kind"] == "genuine", decode(Path(rows[i]["path"])))
-            )
+def select_score(table, embeddings, direction):
+    # Subtract the mean reference projection so a writer offset cannot act as evidence.
+    projection = np.zeros(max(embeddings) + 1)
+    for i, x in embeddings.items():
+        projection[i] = x @ direction
+    difference = projection[table["query"]] - projection[table["refs"]].mean(1)
+    sim = table["similarities"].astype(float)
+    mean = sim.mean(1)
+    rules = {
+        "one": sim[:, 0],
+        "mean": mean,
+        "max": sim.max(1),
+        "median": np.median(sim, 1),
+        "centroid": mean / np.sqrt((1 + 2 * table["agreement"]) / 3),
+        "adaptive": np.average(sim, axis=1, weights=np.exp(5 * sim)) - 0.5 * table["agreement"],
+    }
+    grid = (0.0, 0.05, 0.1, 0.2, 0.4)
+    rules.update({str(a): table["score"] + a * difference for a in grid})
+    study = {k: evaluate.selection({**table, "score": s}) for k, s in rules.items()}
+    best = max(grid, key=lambda a: study[str(a)]["selection_gar_at_1pct"])
+    return (direction * best).tolist(), study, best
 
-    clean = np.array([scores(ref, embeddings[i]) >= t_accept for i, _, ref, _, _ in cases])
-    writers = np.array([case[1] for case in cases])
-    genuine = np.array([case[3] for case in cases])
-    _, low, _ = bootstrap(writers[genuine], lambda idx: clean[genuine][idx].mean())
-    _, _, high = bootstrap(writers[~genuine], lambda idx: clean[~genuine][idx].mean())
-    limits = {}
-    for kind, levels in SWEEPS.items():
-        key = LIMIT_OF[kind]
-        baseline = [measured[rows[c[0]]["sha256"]][key] for c in cases]
-        limit = np.percentile(baseline, 5)
-        for level in levels[1:]:
-            transform = partial(degraded_photo, kind=kind, level=level)
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                photos = list(pool.map(transform, cases))
-            kept = [i for i, p in enumerate(photos) if p is not None]
-            valid = genuine[kept]
-            if len(kept) < len(cases) // 2 or valid.all() or not valid.any():
-                break
-            masks = np.stack([photos[i].image for i in kept])
-            tensor = torch.from_numpy(masks).float().div(255).unsqueeze(1)
-            with torch.no_grad():
-                vectors = torch.cat(
-                    [net(batch.to(device)).cpu() for batch in tensor.split(64)]
-                ).numpy()
-            accepted = np.array(
-                [scores(cases[i][2], v) >= t_accept for i, v in zip(kept, vectors, strict=True)]
-            )
-            measures = [photos[i].measurements[key] for i in kept]
-            if accepted[valid].mean() < low or accepted[~valid].mean() > high:
-                limit = np.median(measures)
-                break
-            limit = np.percentile(measures, 5)
-        limits[LIMIT_NAME[kind]] = float(limit)
-        print(kind, limits[LIMIT_NAME[kind]], flush=True)
-    return limits
+
+def photo_limits(rows, trials, measured):
+    """One intake rule across datasets. Bound clean lower-tail losses in each collection."""
+    by_source = defaultdict(list)
+    for trial in trials.values():
+        for i in trial["genuine"]:
+            r = rows[i]
+            record = measured[r["sha256"]]
+            if not record["touches_edge"]:
+                by_source[r["dataset"]].append(record | {"sharpness": quality.sharpness(record)})
+    return {
+        "min_" + key: min(
+            float(np.percentile([r[key] for r in group], 5)) for group in by_source.values()
+        )
+        for key in ("box_long_side_px", "sharpness", "contrast_to_noise")
+    }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--weights", type=Path, default=Path("runs/signature/best.pth"))
+    parser.add_argument("--weights", type=Path, default=Path("runs/episode/best.pth"))
     # Scores move slightly between devices, so thresholds hold only for the device that
     # calibrated them; a Linux server (Docker) runs on cpu and needs its own bundle.
     parser.add_argument("--device", choices=("mps", "cpu"), default="cpu")
@@ -159,13 +156,17 @@ def main() -> None:
     device = args.device
     weights, thresholds = args.out / WEIGHTS.name, args.out / THRESHOLDS.name
     args.out.mkdir(parents=True, exist_ok=True)
-    if (args.out / "evaluation.json").exists():
+    if any((args.out / f).exists() for f in ("evaluation.json", "evaluation.lock")):
         parser.error("Choose a new --out directory to preserve the evaluated bundle.")
+    rows, splits = data.preflight()
     inputs = data.input_hashes()
     net = load(args.weights, device, inputs)
-    rows = data.read_manifest()
     trials, embeddings = evaluate.trial_embeddings(net, net.canvas, device, "val")
     table = evaluate.score_trials(embeddings, trials)
+    direction = forgery_direction(net, device, rows, splits)
+    correction, study, alpha = select_score(table, embeddings, direction)
+    table = evaluate.score_trials(embeddings, trials, correction)
+    print(study, alpha, flush=True)
 
     _, first = np.unique(table["triple"], return_index=True)
     limit = weighted_quantile(
@@ -175,18 +176,7 @@ def main() -> None:
     gates = {"agreement_limit": limit, "copy_limit": copies}
     passing = evaluate.reference_filter(table, gates)
     kept = {k: v[passing] for k, v in table.items()}
-    genuine, skilled = kept["kind"] == "genuine", kept["kind"] == "skilled"
-    scores = kept["score"]
-    far = 0.02
-    t_accept = bootstrap_threshold(
-        scores[skilled], kept["writer"][skilled], kept["group"][skilled], far
-    )
-    t_reject = weighted_quantile(
-        scores[genuine], group_weights(kept["group"][genuine]), GENUINE_REJECT
-    )
-    if t_reject >= t_accept:
-        raise ValueError("Crossed thresholds. Check the calibration data and split assignments.")
-    point = {"t_accept": t_accept, "t_reject": t_reject}
+    point = decision_point(kept)
     # The largest outline of any validation image that the app would check for it (images with
     # ink at their edge are refused first): a photo whose ink lines its box more completely
     # shows the edge of the sheet, not a signature.
@@ -197,7 +187,12 @@ def main() -> None:
         for i in shown
         if not measured[rows[i]["sha256"]]["touches_edge"]
     )
-    limits = photo_limits(net, device, rows, trials, embeddings, t_accept, measured)
+    limits = photo_limits(rows, trials, measured) | {"max_outline": max_outline}
+    intake = evaluate.mark_intake(table, rows, {"photo_limits": limits, **gates})
+    usable = passing & table["intake"] & table["enrolled"] & ~table["repeated"]
+    usable_table = {k: v[usable] for k, v in table.items()}
+    # Screening can select a harder population. Maintain the target in both populations.
+    point["t_accept"] = max(point["t_accept"], decision_point(usable_table)["t_accept"])
     if args.weights.resolve() != weights.resolve():
         shutil.copyfile(args.weights, weights)
     settings = {
@@ -206,9 +201,17 @@ def main() -> None:
         "inputs": inputs,
         "device": device,
         **gates,
-        "photo_limits": limits | {"max_outline": max_outline},
+        "photo_limits": limits,
+        "validation_intake": intake,
+        "validation_after_intake": evaluate.outcomes(usable_table, point),
+        "validation_pipeline": evaluate.end_to_end(table, passing, point),
         "thresholds": point,
         "validation": evaluate.outcomes(kept, point),
+        "target_far": evaluate.SELECTION_FAR,
+        "selection": evaluate.selection(table),
+        "correction": correction,
+        "alpha": alpha,
+        "scoring_study": study,
     }
     thresholds.write_text(json.dumps(settings, indent=2))
     print(thresholds.read_text())

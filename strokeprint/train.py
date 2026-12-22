@@ -17,9 +17,33 @@ from strokeprint.cache import cached_image, preprocess_hash
 from strokeprint.model import DEVICE, EmbeddingNet, save
 
 RUNS = Path("runs")
-# Steps of stage 1 (backbone frozen) and writers per batch; the same in every run.
+# Warm up the projection before updating residual blocks.
 FROZEN_STEPS = 60
-WRITERS_PER_BATCH = 8
+
+
+def episode_loss(embeddings, writers, genuine):
+    """For each genuine query use the other three signings as support.
+
+    Compare with every negative, and add a shared decision boundary on targeted
+    attacks. The latter also penalizes globally high scores on easy-to-imitate writers.
+    """
+    same = writers[:, None] == writers[None, :]
+    support = (same & genuine[None, :]).float()
+    support.fill_diagonal_(0)
+    centroid = support @ embeddings / 3
+    scores = centroid @ embeddings.T
+    agreement = (3 * centroid.square().sum(1) - 1) / 2
+    adjusted = scores - 0.5 * agreement[:, None]
+    positive = adjusted.diagonal()
+    negative = ~(same & genuine[None, :])
+    margins = (adjusted - positive[:, None] + 0.15) / 0.07
+    ranking = torch.log1p(margins.masked_fill(~negative, -torch.inf).exp().sum(1))
+    # Soft decision loss on the same scale as the cosine margin.
+    target = same & ~genuine[None, :]
+    real = torch.nn.functional.softplus((0.30 - positive) / 0.07)
+    fake = torch.nn.functional.softplus((adjusted - 0.30) / 0.07)
+    boundary = real + (fake * target).sum(1) / target.sum(1).clamp_min(1)
+    return ((ranking + boundary) * genuine).sum() / genuine.sum()
 
 
 def triplet_mask(writers, genuine):
@@ -63,7 +87,7 @@ class TrainImages(Dataset):
 
 
 class WriterBatches(Sampler):
-    """P writers per batch, each with K genuine signatures and K of their skilled forgeries.
+    """P writers per batch, each with K genuine signatures and K targeted attacks.
 
     Writers are drawn by first drawing a dataset group uniformly, so the largest dataset does
     not dominate. Forgeries are only ever negatives.
@@ -76,13 +100,13 @@ class WriterBatches(Sampler):
         for i, r in enumerate(rows):
             group = data.GROUP.get(r["dataset"], r["dataset"])
             self.by_group[group][r["writer"]][0 if r["label"] == "genuine" else 1].append(i)
-        # A writer needs two genuine signatures and a forgery to form its part of a batch;
+        # A writer needs K independent signings and a forgery to enter the sampler.
         # SigComp2011 writers whose forgers also forged evaluation writers have none left.
         for writers in self.by_group.values():
-            for w in [w for w, (g, f) in writers.items() if len(g) < 2 or not f]:
+            for w in [w for w, (g, f) in writers.items() if len(g) < self.k or not f]:
                 del writers[w]
         self.by_group = {g: writers for g, writers in self.by_group.items() if writers}
-        if self.k < 2 or sum(map(len, self.by_group.values())) < self.p:
+        if self.p < 1 or self.k < 2 or sum(map(len, self.by_group.values())) < self.p:
             raise ValueError("Need enough eligible writers and at least two genuine samples each")
         self.members = {g: sorted(writers) for g, writers in self.by_group.items()}
 
@@ -104,7 +128,14 @@ class WriterBatches(Sampler):
                 chosen.add(writer)
                 genuine, forged = self.by_group[group][writer]
                 batch += [(i, step) for i in rng.sample(genuine, min(self.k, len(genuine)))]
-                batch += [(i, step) for i in rng.choices(forged, k=self.k)]
+                batch += [
+                    (i, step)
+                    for i in (
+                        rng.sample(forged, self.k)
+                        if len(forged) >= self.k
+                        else rng.choices(forged, k=self.k)
+                    )
+                ]
             yield batch
 
 
@@ -124,45 +155,48 @@ def check_resume(checkpoint, identity):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--name", default="signature")
+    parser.add_argument("--name", default="episode")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--steps-per-epoch", type=int, default=240)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--loss", choices=("ranking", "episode"), default="episode")
+    parser.add_argument(
+        "--backbone", choices=("resnet18", "resnet34", "resnet50"), default="resnet18"
+    )
+    parser.add_argument("--height", type=int, default=160)
+    parser.add_argument("--lr", type=float, default=0.00015)
+    parser.add_argument("--writers", type=int, default=4)
     args = parser.parse_args()
+    cv2.setNumThreads(1)
 
     torch.manual_seed(args.seed)
     run = RUNS / args.name
     run.mkdir(parents=True, exist_ok=True)
+    if args.epochs * args.steps_per_epoch <= FROZEN_STEPS or args.writers < 1 or args.lr <= 0:
+        parser.error("Use positive learning rate and writer count and more than 60 updates.")
     device = DEVICE
-    rows = data.read_manifest()
-    splits = json.loads(data.SPLITS.read_text())
-    data.check_splits(rows, splits, [])
+    rows, splits = data.preflight()
     identity = run_identity(args)
     last = run / "last.pth"
     checkpoint = None
     if last.exists():
         checkpoint = torch.load(last, map_location="cpu", weights_only=True)
         check_resume(checkpoint, identity)
-    # A forger who also forged validation, test or held-out writers would teach the network
-    # that forger's hand: their forgeries are left out of training (UTSig's single skilled
-    # forger, most SigComp2011 forgers).
-    evaluation_forgers = {
-        r["forger"] for r in rows if r["forger"] and splits[r["writer"]] != "train"
-    }
     train_rows = [
-        r
-        for r in rows
-        if splits[r["writer"]] == "train"
-        and r["kind"] != "opposite_hand"
-        and r["forger"] not in evaluation_forgers
+        r for r in rows if splits[r["writer"]] == "train" and r["kind"] != "opposite_hand"
     ]
-    net = EmbeddingNet(pretrained=checkpoint is None).to(device)
+    net = EmbeddingNet(args.backbone, pretrained=checkpoint is None, height=args.height).to(
+        device, memory_format=torch.channels_last
+    )
+    mixed = device == "cuda"
+    scaler = torch.amp.GradScaler("cuda", enabled=mixed)
+    objective = episode_loss if args.loss == "episode" else ranking_loss
     canvas = net.canvas
     optimiser = torch.optim.AdamW(
         [
-            {"params": net.backbone.parameters(), "lr": 0.00015},
-            {"params": net.head.parameters(), "lr": 0.0015},
+            {"params": net.backbone.parameters(), "lr": args.lr},
+            {"params": net.head.parameters(), "lr": args.lr * 10},
         ],
         weight_decay=0.01,
     )
@@ -173,7 +207,7 @@ def main() -> None:
         total_steps=total,
         pct_start=0.1,
     )
-    sampler = WriterBatches(train_rows, WRITERS_PER_BATCH, 2, args.steps_per_epoch, args.seed)
+    sampler = WriterBatches(train_rows, args.writers, 4, args.steps_per_epoch, args.seed)
     loader = DataLoader(
         TrainImages(train_rows, args.seed),
         batch_sampler=sampler,
@@ -188,6 +222,7 @@ def main() -> None:
     if checkpoint is not None:
         net.load_state_dict(checkpoint["state"])
         optimiser.load_state_dict(checkpoint["optimiser"])
+        scaler.load_state_dict(checkpoint["scaler"])
         scheduler.load_state_dict(checkpoint["scheduler"])
         start_epoch, best, step = checkpoint["epoch"] + 1, checkpoint["best"], checkpoint["step"]
         sampler.epoch = start_epoch
@@ -199,20 +234,33 @@ def main() -> None:
         for images, index in loader:
             frozen = step < FROZEN_STEPS
             net.backbone.requires_grad_(not frozen).train(not frozen)
-            emb = net(images.to(device))
-            loss = ranking_loss(emb, row_writer[index].to(device), row_genuine[index].to(device))
+            with torch.autocast("cuda", enabled=mixed):
+                emb = net(images.to(device))
+            loss = objective(
+                emb.float(), row_writer[index].to(device), row_genuine[index].to(device)
+            )
             optimiser.zero_grad()
-            loss.backward()
-            optimiser.step()
-            scheduler.step()
+            scaler.scale(loss).backward()
+            scale = scaler.get_scale()
+            scaler.step(optimiser)
+            scaler.update()
+            if scale <= scaler.get_scale():
+                scheduler.step()
             step += 1
-            losses.append(loss.item())
+            losses.append(loss.detach())
+            if step % 60 == 0:
+                print(
+                    step,
+                    float(torch.stack(losses).mean()),
+                    round(time.perf_counter() - began, 2),
+                    flush=True,
+                )
         seconds = time.perf_counter() - began
         report = evaluate.validation_report(net, canvas, device)
         entry = {
             "epoch": epoch,
             "step": step,
-            "loss": float(np.mean(losses)),
+            "loss": float(torch.stack(losses).mean()),
             "images_per_second": len(losses) * images.shape[0] / seconds,
             **report,
         }
@@ -220,7 +268,12 @@ def main() -> None:
         with log.open("a") as stream:
             stream.write(json.dumps(entry) + "\n")
         score = report["selection_gar_at_1pct"]
-        extra = {"inputs": identity["inputs"], "epoch": epoch, "args": vars(args)}
+        extra = {
+            "preprocessing": identity["preprocessing"],
+            "inputs": identity["inputs"],
+            "epoch": epoch,
+            "args": vars(args),
+        }
         if score > best:
             best = score
             save(net, run / "best.pth", {**extra, "validation": report})
@@ -231,6 +284,7 @@ def main() -> None:
                 "state": net.state_dict(),
                 "optimiser": optimiser.state_dict(),
                 "scheduler": scheduler.state_dict(),
+                "scaler": scaler.state_dict(),
                 "epoch": epoch,
                 "best": best,
                 "step": step,

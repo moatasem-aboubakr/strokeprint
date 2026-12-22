@@ -25,13 +25,18 @@ class Photo:
 
 
 def file_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def scores(references: np.ndarray, queries: np.ndarray) -> np.ndarray:
+def scores(references: np.ndarray, queries: np.ndarray, correction=None) -> np.ndarray:
     """Mean query similarity, adjusted for the consistency of the three references."""
+    if len(references) != 3:
+        raise ValueError("Exactly three references required")
     pairs = (references @ references.T)[np.triu_indices(len(references), 1)]
-    return (queries @ references.T).mean(axis=-1).astype(float) - 0.5 * float(pairs.mean())
+    result = (queries @ references.T).mean(axis=-1).astype(float) - 0.5 * float(pairs.mean())
+    if correction is not None:
+        result = result + (queries - references.mean(0)) @ np.asarray(correction)
+    return result
 
 
 def check_bundle(settings: dict, weights: Path, device: str) -> None:
@@ -48,6 +53,16 @@ class Verifier:
         self.settings = json.loads(thresholds.read_text())
         self.device = self.settings["device"]
         check_bundle(self.settings, weights, self.device)
+        lock = thresholds.with_name("evaluation.lock")
+        if lock.exists() and json.loads(lock.read_text())["settings_sha256"] != file_hash(
+            thresholds
+        ):
+            raise RuntimeError("Settings differ from the evaluated bundle")
+        correction = self.settings.get("correction")
+        if correction is not None and (
+            np.shape(correction) != (256,) or not np.isfinite(correction).all()
+        ):
+            raise RuntimeError("Invalid scoring correction")
         if self.device == "mps" and not torch.backends.mps.is_available():
             raise RuntimeError("thresholds were calibrated on mps, which is not available")
         self.net = load(weights, self.device)
@@ -75,7 +90,10 @@ class Verifier:
         return quality.agreement(np.stack(references), *limits)
 
     def score(self, references: list[np.ndarray], query: np.ndarray) -> float:
-        return float(scores(np.stack(references), query))
+        return float(scores(np.stack(references), query, self.settings.get("correction")))
+
+    def repeated(self, references, query):
+        return bool(np.max(np.stack(references) @ query) > self.settings["copy_limit"])
 
     def verdict(self, references: list[np.ndarray], query: np.ndarray) -> str:
         """Return "same", "different" or "not_sure" from the calibrated thresholds."""

@@ -358,7 +358,16 @@ async def check(request: Request) -> JSONResponse:
     if not status["ready"]:
         return JSONResponse({"ok": False, "message": NOT_READY, "status": status})
     references = session.references
-    verdict = verifier().verdict([r.embedding for r in references], photo.embedding)
+    vectors = [r.embedding for r in references]
+    if verifier().repeated(vectors, photo.embedding):
+        return JSONResponse(
+            {
+                "ok": False,
+                "problem": "This looks like a reference photo. Sign again and take a new photo.",
+                "crop": crop_of(photo),
+            }
+        )
+    verdict = verifier().verdict(vectors, photo.embedding)
     return JSONResponse(
         {
             "ok": True,
