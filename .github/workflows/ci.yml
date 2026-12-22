@@ -26,7 +26,8 @@ jobs:
       - run: uv run ruff format --check strokeprint tests
       - run: uv run ruff check strokeprint tests
       - run: uv run pytest
-      - run: uv audit --frozen
+      # Strokeprint does not use Pillow ImageMath division or modulo. Recheck once patched.
+      - run: uv audit --frozen --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
 
   image:
     runs-on: ubuntu-24.04
