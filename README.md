@@ -4,7 +4,7 @@ Compare one handwritten signature with three independent examples from the same 
 The app returns **Same**, **Different**, or **Not sure** and asks for a retake when a photo
 or reference set is unsuitable.
 
-[Research paper (PDF)](paper/strokeprint.pdf) · [LaTeX source](paper/strokeprint.tex)
+[Research report (PDF)](report/strokeprint.pdf) · [LaTeX source](report/strokeprint.tex)
 
 ## Run locally
 
@@ -57,4 +57,4 @@ on a trusted machine. Images are processed in memory and idle sessions expire
 after 15 minutes. Report vulnerabilities privately through GitHub Security.
 
 [MIT](LICENSE) covers the code. Dataset terms apply separately. Use the trained
-model for noncommercial research only. See the paper for attribution and limitations.
+model for noncommercial research only. See the report for attribution and limitations.
