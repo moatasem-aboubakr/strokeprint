@@ -1,274 +1,472 @@
 \documentclass[conference,letterpaper]{IEEEtran}
-\usepackage{amsmath}
+\usepackage{amsmath,graphicx,url}
 \newcommand{\pct}{\%}
-
-\title{Strokeprint: Three-Reference Verification\\of Offline Handwritten Signatures}
+\newcommand{\tabstyle}{\centering\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.13}}
+\title{Strokeprint: Three-Reference Signature Verification\\at a Low Forgery Acceptance Rate}
 \author{\IEEEauthorblockN{Moatasem Elgharbawy}}
-
 \begin{document}
 \maketitle
-
 \begin{abstract}
-Can a model distinguish a new signing from a practiced imitation
-when only three examples of an unseen writer are available? We train a residual
-encoder on genuine and forged signatures and use agreement among the references
-to adjust the score. We evaluate on 96 unseen target writers and on 123 writers
-from a separate Assamese collection. Three-reference scoring lowered the
-skilled equal error rate from 17.55\pct\ to 11.95\pct\ on the pooled test
-and from 22.76\pct\ to 15.68\pct\ on the external set. Frozen thresholds
-accepted fewer than 0.6\pct\ of targeted attempts on each set, but deferred
-60.92\pct\ and 70.08\pct\ of genuine attempts, respectively.
-\end{abstract}
+We fit a shared metric to verify offline signatures against three genuine
+references. A trained linear projection on frozen residual features increased
+validation genuine acceptance from 28.01 to 40.04\pct\ at a 1\pct\ targeted
+false acceptance ceiling. Conservative frozen thresholds accepted
+28.71\pct\ of genuine attempts on a historical internal benchmark after
+reference screening. On previously unscored Arabic and Chinese cohorts,
+targeted equal error rates were 8.93 and 30.84\pct. The Chinese false
+acceptance rate reached 5.92\pct. Including photo failures reduced Arabic
+genuine acceptance to 6.14\pct. The evidence does not support deployment.
 
+\end{abstract}
 \begin{IEEEkeywords}
-offline signature verification, metric learning, forgery detection, writer-independent verification
+offline signatures, writer-independent verification, Arabic handwriting, selective decisions
 \end{IEEEkeywords}
 
 \section{Introduction}
-An offline verifier sees the ink left on a page. It cannot observe speed or pen
-pressure. A random impostor supplies a different person's genuine signature,
-whereas a skilled forger tries to reproduce the target. We measure these attacks
-separately. Low error on unrelated handwriting alone gives little evidence
-that a verifier can recognize a practiced imitation. Following work on transferable signature features \cite{hafemann},
-we learn one representation for all writers. Verification requires no fitting to
-the person who supplies the references.
+A person signs three times for enrollment. Given a fourth image, can a single
+model recognize a new signing and resist a practiced imitation? In this setting,
+a random impostor supplies another person's own signature. A targeted impostor
+tries to reproduce the enrolled writer's signature. Only the second attack
+tests resistance to visual imitation. A scan captures neither timing nor pen
+pressure. Success against imitations also says little about replay of a stolen
+genuine image.
 
-\section{Method}
-\subsection{Representation}
-We estimate the local paper intensity in each color channel
-by morphological closing and divide out the background. Otsu's threshold and a
-robust estimate of paper noise identify strong ink. Connected weak strokes are
-retained. We remove specks relative to estimated stroke width and center the mask
-on a $224\times448$ canvas while preserving aspect ratio. This discards pen color
-and scanner intensity as potential shortcuts. Bilinear resizing to $160\times320$
-reduces encoder cost. The grayscale signal is normalized with mean 0.449 and
-standard deviation 0.226 and repeated across channels. A ResNet-18 \cite{he}
-initialized on ImageNet feeds a linear layer and unit normalization, giving a
-256-dimensional vector.
+We study a shared three-reference decision rule on unseen writers, with no
+per-writer fitting. We ask how much genuine acceptance survives a strict
+validation constraint, how performance changes across collections, and how many
+attempts the application can actually resolve. A deferral costs the user another
+signing. A rejected photograph costs a retake. We count both.
 
-\subsection{Training Objective}
-For each genuine anchor $a$ and another genuine
-signature $p$ of the same writer, let $s_{ij}$ be the inner product of the unit
-vectors. Negatives $N_a$ include forgeries of that writer and all samples of
-other writers in the batch. We average a margin variant of multi-negative
-ranking \cite{sohn} over ordered positive pairs:
-\begin{equation}
- L_{ap}=\log\left(1+\sum_{n\in N_a}
-       \exp\left(\frac{s_{an}-s_{ap}+0.15}{0.07}\right)\right).
-\end{equation}
-The exponential gives closer impostors more influence. Forgeries never serve
-as anchors or positives.
+\section{Related work}
+Dey et al.\ learn a Siamese comparison \cite{dey}. Hafemann et al.\ study
+transferable features with forgery supervision \cite{haf} and rapid adaptation
+to new users \cite{meta}. We instead train directly on sets of three genuine
+references and compare with a multi-negative ranking objective \cite{sohn}.
+A recent prototype approach studies selection of random negatives
+\cite{proto}. Here a writer's own imitations compete with genuine signatures in
+each training batch. Local and global evidence motivate TransOSV \cite{trans}.
+We probe transfer from a self-supervised vision transformer \cite{dino} and
+several convolutional networks. We did not use access-controlled DINOv3
+weights or signature checkpoints whose training populations could not be checked.
 
-\section{Experimental Protocol}
-\subsection{Data Separation}
-We discard conflicting byte-identical samples and retain
-one copy per exact duplicate group. Within each writer we merge connected
-components of masks whose intersection over union exceeds 0.8. Writers linked
-by a 128-bit difference hash within one bit share a partition. We shuffle
-writer groups within collections with seed 0, allocating roughly 60/20/20
-percent to training, validation and testing. SOHI is reserved in full.
-For SigComp2011 we repartition only the Dutch offline test archive.
-The skilled category denotes a targeted forgery, including both Simple and
-Skilled UTSig folders. Table~\ref{tab:data} gives target writer counts.
+The choice of writer split, reference count, forger skill, global versus
+user-specific threshold, and treatment of deferred attempts all change the
+estimand. In particular, recognition or verification on previously seen writers,
+as in the Arabic closed-set experiment in \cite{guard}, cannot establish
+accuracy for unseen writers. Following the concerns in \cite{reality}, we
+compare methods on the same local trials instead of ranking published numbers.
 
-\begin{table}[!t]
-\caption{Partitions after deduplication. The training column precedes sampler exclusions.}
+\section{Data and leakage controls}
+\begin{table}[t]
+\caption{Retained images and assigned target writers. Reserve includes historical
+and fresh evaluations, distinguished below.}
 \label{tab:data}
-\centering
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.12}
+\tabstyle
 \begin{tabular}{lrrrr}
 \hline
-Collection & Train & Validation & Test & External\\ \hline
-CEDAR \cite{cedar} & 33 & 11 & 11 & ---\\
-BHSig260 Bengali \cite{pal} & 60 & 20 & 20 & ---\\
-BHSig260 Hindi \cite{pal} & 96 & 32 & 32 & ---\\
-SigComp2011 Dutch \cite{liwicki} & 33 & 11 & 10 & ---\\
-UTSig \cite{soleimani} & 69 & 23 & 23 & ---\\
-SOHI \cite{bayan} & --- & --- & --- & 123\\ \hline
-Total & 291 & 97 & 96 & 123\\
-Images & 15,433 & 5,135 & 5,094 & 3,890\\ \hline
+Source & Images & Train & Validation & Reserve\\\hline
+BHSig Bengali \cite{pal} & 4,380 & 60 & 20 & 20\\
+BHSig Hindi \cite{pal} & 8,402 & 96 & 32 & 32\\
+CEDAR \cite{cedar} & 2,633 & 33 & 11 & 11\\
+Dutch \cite{comp} & 1,493 & 33 & 11 & 10\\
+UTSig \cite{utsig} & 7,698 & 69 & 23 & 23\\
+SOHI \cite{sohi} & 3,885 & 0 & 0 & 123\\
+Arabic \cite{arabic} & 3,451 & 48 & 12 & 10\\
+Chinese \cite{comp} & 599 & 0 & 0 & 10\\\hline
+Total & 32,541 & 339 & 109 & 239\\\hline
 \end{tabular}
 \end{table}
 
-\subsection{Sampling}
-We exclude opposite-hand samples and any identified forger
-who also appears in an evaluation partition. Of the assigned training writers,
-281 have enough genuine signatures and at least one eligible forgery, leaving
-14,285 available images. We sample a collection group uniformly, then a writer,
-until eight distinct writers are selected. The two BHSig260 scripts form one
-group. Each writer supplies two distinct genuine signatures and two forgeries
-sampled with replacement. Augmentation rotates by up to $4^\circ$, translates
-by up to 2\pct\ per axis and scales by 0.90--1.02. With probability 0.30 we
-apply erosion or dilation with a $2\times2$ kernel, skipping empty results.
+\subsection{Source boundaries}
+We preserve all prior writer assignments (Table~\ref{tab:data}). We treat
+the 96 internal test writers and the 123 Assamese SOHI writers as historical
+benchmarks. SOHI remains external to development. Both Dutch and Chinese
+data come from the SigComp2011 offline test archive. The Chinese cohort was
+unused by the previous system. It tests transfer to a new script within a
+known competition. We pool available genuine samples for resampling, so our
+scores do not reproduce the competition protocol. UTSig is Persian.
+Its paper describes targeted effort even where the archive says Simple
+\cite{utsig}. We exclude opposite-hand attempts.
 
-\subsection{Optimization}
-We use seed 0, AdamW with weight decay 0.01, and a
-one-cycle cosine schedule with a 10\pct\ warm-up. Peak learning rates are
-0.00015 for the encoder and 0.0015 for the projection. The first 60 updates
-freeze the encoder and its batch statistics. After each of five epochs of
-240 batches we measure genuine acceptance at a 1\pct\ skilled false acceptance
-target on validation writers, weighting collection groups equally. We select
-the highest value and freeze the weights before calibration.
+We use the November 2023 Arabic Signature Data release \cite{arabic}.
+Its 1,712 genuine and 1,759 imitation files cover 70 folders per class.
+Folder pairs identify claimed targets. A visual audit found Arabic writing
+and also abstract marks. The upload lists Apache 2.0 but gives little detail
+on acquisition, consent or practice. The later ASVAR description
+\cite{guard} has identical counts and reports mixed origins. We treat it
+as potentially overlapping and never combine the releases. We do not infer
+expert skill from folder names. Results for Arabic concern the supplied
+labels. We hold out the ten supplied test IDs, assign every fifth training ID
+to validation and use the other 48 for training. The new cohorts underwent
+data integrity checks before training, with verification outcomes withheld
+until freezing. They are small retrospective samples.
 
-\subsection{Selection}
-On Apple M5 with PyTorch 2.15 and MPS, genuine acceptance
-at the selection target was 21.14, 23.71, 30.37, 31.22 and 30.47\pct\ across
-epochs. Epoch four won even though epoch five reduced pooled validation EER
-from 14.85 to 14.62\pct. The relevant operating region is the low false
-acceptance tail. The experiment uses a single training seed.
+GPDS and MCYT require signed access procedures \cite{access}. Arabic
+handwriting such as KHATT \cite{khatt} could support auxiliary pretraining,
+but cannot validate targeted signature attacks. No words or synthetic
+degradations enter as forgeries. Collection terms apply separately.
+The local archives lack a complete chain of custody. UTSig comes from
+a mirror. We cannot verify every underlying right, identity or consent record.
+No scans are redistributed.
 
-\section{Verification and Results}
-\subsection{Scoring}
-Using seed 1, we generate ten draws per evaluation writer. Each draw uses three
-distinct genuine references. Queries include all remaining genuine signatures,
-all eligible target forgeries and an equal number of random impostor attempts
-from that collection and partition. Given a query $q$ and references $r_i$,
-the score is
+\subsection{Integrity audit}
+From 34,901 files, SHA-256 removed 1,066 repeats and one conflicting
+representative. Two Arabic scans yielded no ink. We searched across writers and
+collections using a 128-bit difference hash (distance at most six) or cosine
+similarity of $16\times32$ ink density maps of at least 0.96. A pair was
+flagged at hash distance at most one, mask intersection over union above
+0.8, or blurred normalized cross-correlation at least 0.985 within four pixels.
+We also tested all within-writer mask pairs for overlap.
+We dropped conflicting components, kept one of each unambiguous component,
+and quarantined entire narrow duplicate groups (short side at most 56 pixels
+on every mask). This removed 266 images plus 36 narrow cases, including
+18 Arabic masks dominated by borders. The narrow rule can also remove real
+short signatures. Linked UTSig IDs 86 and 87 remain together.
+
+Each known forger code belongs to only one partition, giving the new Chinese
+reserve priority over historical evaluations, then validation and training.
+This removes 413 training and 137 validation UTSig samples and 323 training,
+76 validation and 40 historical test Dutch samples. Reused numeric codes
+across scripts are treated conservatively. Four Dutch validation writers lack
+eligible attacks. There are 105 validation writers and 324 eligible training
+writers. The manifest retains 344 opposite-hand files for traceability.
+The training check regenerates assignments and trials, checks all known
+links and forger IDs, and verifies source, manifest, cache and trial digests.
+Anonymous forgers, undetected transformations and cross-collection aliases
+remain possible. The ImageNet initialization has documented provenance
+\cite{weights}, but individual training images were not matched to these scans.
+
+\subsection{Preprocessing and shortcuts}
+Local morphological closing estimates paper brightness in each channel.
+We use the darkest relative ink signal, Otsu and robust noise thresholds,
+connected weak strokes and stroke-relative speck removal. The ink mask fits a
+$224\times448$ canvas with aspect ratio preserved. Parameters operate per
+image. We feed no filenames, identities, background colors, raw dimensions or
+device metadata to the encoder. Training-only univariate probes, orienting
+each feature to the larger AUC, gave 0.827 for raw height on Bengali,
+0.786 for contrast-to-noise on CEDAR and 0.719 for ink fraction on Hindi.
+Stroke width, density and acquisition artifacts can still influence the model.
+
+\section{Model and training}
+A ResNet-18 \cite{resnet} maps replicated ink masks normalized by 0.449 and
+0.226 to 512 features. A linear head gives a unit vector $z$ in 256 dimensions.
+For three unit references let $c=\sum_i r_i/3$ and
+$A=\sum_{i<j}r_i^\top r_j/3$. The training score for query $q$ is
 \begin{equation}
- S(q,R)=\frac{1}{3}\sum_{i=1}^{3}s_{qr_i}
-        -\frac{1}{6}\sum_{1\leq i<j\leq3}s_{r_i r_j}.
+ s(q)=q^\top c-A/2,\quad A=(3\|c\|^2-1)/2.
 \end{equation}
-Tightly matching references therefore demand higher query similarity.
-Our baseline uses only the first reference on the same queries.
+Each batch samples four different writers by uniform collection group and
+then writer, drawing again on collisions. Bengali and Hindi share a group.
+Each contributes four genuine samples and four targeted attacks. Each genuine
+query uses the remaining three signings. Negatives $N$ comprise the writer's
+imitations $F$ and all examples from other writers. With $p=s(q)$,
+$T=0.07$, $b=0.30$ and $h(x)=\log(1+e^x)$, we average
+\begin{align}
+ L={}&\log\left(1+\sum_{n\in N}\exp[(s(n)-p+0.15)/T]\right)\nonumber\\
+ &+ h((b-p)/T)+\frac{1}{|F|}\sum_{f\in F}h((s(f)-b)/T).
+\end{align}
+The first term emphasizes close negatives. The soft boundary terms encourage
+comparable scores across writers. The offset is a training hyperparameter.
+It does not determine either deployed threshold.
 
-\subsection{Discrimination}
-We sweep all distinct scores and report the average of
-false acceptance and false rejection at their closest crossing (EER).
-These thresholds describe score separation and are never deployed.
-Table~\ref{tab:eer} covers all reference draws, even those the app would reject.
+Only training masks receive random rotation up to $4^\circ$, translation
+up to 2\pct\ per axis, scaling by 0.90--1.02 and, with probability 0.30,
+a nonempty $2\times2$ erosion or dilation. AdamW uses weight decay 0.01 and a
+cosine one-cycle schedule with 10\pct\ warmup. Encoder and head peak
+learning rates are 0.00015 and 0.0015. The first 60 updates freeze the encoder
+and batch statistics. Each end-to-end run starts from ImageNet with seed 0
+and trains for five epochs of 240 batches on Apple M5, 16 GB, PyTorch 2.15
+using MPS in single precision.
 
-\begin{table}[!t]
-\caption{Equal error rates in percent. Lower is better.}
-\label{tab:eer}
-\centering
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabular}{lrrr}
+
+\section{Experimental design}
+Each evaluation writer receives ten draws of three different genuine
+references. We use every remaining genuine sample and all eligible imitations
+per draw, plus the same number of random attacks from other writers in
+that partition and collection. Individual trials are correlated. With fixed
+thresholds, the empirical 95\pct\ intervals resample target writers with
+replacement 300 times, carrying all their draws. They condition on training
+and calibration. They omit uncertainty from seed choice and repeated forgers.
+
+\subsection{Selection versus deployment}
+Let $G(t)$ and $F(t)$ denote the rates of scores at least $t$ among genuine
+and targeted queries. For selection we average trial rates with equal weight
+per collection group, including Arabic. We take the stricter of two
+validation thresholds satisfying $F(t)\leq0.01$, computed with and without
+the Arabic imitations, then maximize $G(t)$ with all groups. All draws
+count, including poor reference sets. The validation set is reused for
+selection and calibration, so validation comparisons are exploratory.
+
+For deployment, we require the minimum pairwise reference similarity to
+reach the group-weighted fifth percentile on validation triples. We flag a
+possible copy above the maximum within-writer similarity of distinct
+validation signings. On passing triples, the lower decision boundary is the
+weighted second percentile of genuine scores. The upper boundary uses the
+lowest observed attack score satisfying the 1\pct\ constraint at the 95th
+percentile of 300 within-group writer bootstrap replicates, or just above
+the maximum if necessary. We take the strictest bound with and without
+Arabic imitations, both before and after image intake. A score above or
+equal to the upper boundary is Same. A score below the lower one is
+Different. All others are Not sure. The bootstrap margin is a heuristic,
+not a population guarantee.
+
+\subsection{Reference correction}
+On training writers, take four genuine and four imitation embeddings per
+writer and normalize the mean genuine minus mean imitation vector to give
+$d$. The score is
+\begin{equation}
+ S(q)=s(q)+\alpha d^\top(q-c).
+\end{equation}
+This tests whether a general forgery cue transfers after subtracting the
+enrolled writer's average. We choose $\alpha$ from
+$\{0,0.05,0.1,0.2,0.4\}$ on validation after selecting each encoder epoch.
+This direction can also capture collection artifacts. We compare against
+one reference, mean, maximum, median, normalized centroid and similarity
+weights proportional to $\exp(5q^\top r_i)$ with the same agreement
+penalty. No reference fitting uses queries.
+
+\subsection{Camera checks}
+The previous blur metric penalized enlargement even when the original
+boundary was sharp. Of 281 genuine Arabic validation images, 194 were below
+the previous 265-pixel box limit. We measure the boundary gradient in
+source pixels when enlarging and canvas pixels when shrinking.
+The three minima for box size, sharpness and contrast-to-noise use the
+lowest collection-specific fifth percentile among edge-free validation
+genuine images. We keep the edge and outline checks. On fixed baseline
+embeddings and the same strict pre-intake point, usable reference images
+for all three slots rose from 504 to 638 of 1,050 draws and from 11 to 62
+of 120 Arabic draws. Across all validation attempts genuine acceptances
+rose from 1,952 to 2,691 of 21,580. Targeted acceptances also rose from
+14 to 66 of 28,590, motivating the additional post-intake constraint.
+
+\section{Validation experiments}
+\begin{table}[t]
+\caption{Frozen feature screen. Mean and sample standard deviation of
+validation GAR at 1\pct\ and mean pooled targeted EER (percent), three head
+seeds. Rows use the episodic objective unless specified.}
+\label{tab:probe}
+\tabstyle
+\begin{tabular}{lrr}
 \hline
-& \multicolumn{2}{c}{Skilled EER} & Random EER\\
-Collection & One ref. & Three refs. & Three refs.\\ \hline
-CEDAR & 18.99 & 10.61 & 1.74\\
-Bengali & 9.05 & 5.48 & 3.72\\
-Hindi & 12.10 & 6.53 & 4.54\\
-Dutch & 24.73 & 18.67 & 2.33\\
-UTSig & 27.35 & 20.72 & 3.82\\ \hline
-Pooled test & 17.55 & 11.95 & 4.07\\
-External SOHI & 22.76 & 15.68 & 3.06\\ \hline
+Encoder or loss & GAR $\uparrow$ & EER $\downarrow$ \\\hline
+ResNet-18 & $18.74\pm2.63$ & 20.60\\
+ResNet-50 & $16.77\pm1.93$ & 21.48\\
+EfficientNet-B0 & $14.82\pm3.95$ & 21.06\\
+ConvNeXt-Tiny & $15.74\pm3.89$ & 17.18\\
+ConvNeXt-Small & $15.69\pm2.19$ & 18.34\\
+DINOv2 ViT-S/14 & $10.78\pm1.83$ & 21.10\\
+ResNet-18, $224\times448$ & $23.00\pm3.37$ & 16.63\\\hline
+ResNet-18, ranking & $17.98\pm3.02$ & 20.52\\
+Triplet & $16.97\pm2.54$ & 22.26\\
+Contrastive & $11.79\pm2.19$ & 28.47\\
+Supervised contrastive \cite{sup} & $16.65\pm1.72$ & 22.90\\
+Multi-similarity \cite{multi} & $17.77\pm3.80$ & 20.32\\
+Circle \cite{circle} & $19.24\pm1.74$ & 20.39\\
+ArcFace \cite{arc} & $11.55\pm0.65$ & 30.62\\
+Episodic, LR $0.0005$ & $22.07\pm0.84$ & 18.97\\
+Episodic, LR $0.0045$ & $15.98\pm1.61$ & 22.26\\\hline
 \end{tabular}
 \end{table}
 
-\subsection{Calibration}
-We reject a reference set when its minimum pairwise
-similarity falls below the weighted validation fifth percentile or its maximum
-exceeds the largest similarity between distinct genuine validation samples
-of one writer. For accepted sets, we use the second percentile of genuine
-scores as the rejection boundary. The acceptance boundary is the lowest
-observed skilled score whose 95th percentile of acceptance over 300 writer
-bootstrap samples is at most 2\pct. Calibration uses equal collection-group
-weights. Intermediate scores trigger a request to sign again.
+We screen transfer using 2,592 fixed training examples, four per class
+per eligible writer, and all validation trials. Each probe trains a linear
+projection for 240 updates with AdamW, step size 0.0015 unless varied,
+and seeds 0--2. We use normalized frozen features at $128\times256$
+($126\times252$ for patch alignment on DINOv2). All networks receive
+the same replicated mask and scalar normalization, which may disadvantage
+some pretrained models. The loss screen uses ResNet-18. Only genuine
+signings have known authors for ArcFace. Other objectives use targeted
+and cross-writer negatives. Multi-similarity uses pair weighting without a
+separate mining pass. These are budget-matched probes, not fully tuned
+reproductions of the cited methods.
 
-The frozen CPU bundle accepts scores at or above 0.44902 and rejects
-scores below 0.15716. Reference pair similarities must lie between
-0.33598 and 0.99352. At full precision these thresholds accepted
-33.36\pct\ of genuine and 1.12\pct\ of targeted validation attempts
-after screening. The target is a calibration criterion, not a guarantee
-on another population.
+Table~\ref{tab:probe} favors testing higher resolution. The frozen full-size
+ResNet-18 before projection reached 29.24\pct\ GAR by itself. The shallow
+heads can hurt transfer. Circle's advantage over episodic training at the
+default rate is smaller than seed variability. We keep the reference-aligned
+objective for paired fine-tuning and avoid adding attention or a heavier
+backbone. The fixed-head rate sweep does not establish the optimum of a
+joint one-cycle schedule.
 
-\subsection{Reproducibility}
-The checkpoint records SHA-256 hashes of the data files. The
-29,552-row manifest has prefix 0788530b79cb52f4, the writer
-assignments have prefix bd1acf984d029e54, and the trial definitions
-have prefix 193209c767439ec7. Calibration and evaluation verify the
-full hashes to detect accidental changes to the partitions.
+\subsection{Baseline and input sensitivity}
+We reproduced the original checkpoint on its original validation trials:
+33.36\pct\ genuine acceptance, 64.65\pct\ deferral and 1.12\pct\ targeted
+acceptance after reference screening. Its bootstrap limit was 2\pct.
+On the new draws and forger exclusions the same checkpoint gives
+28.01\pct\ selection GAR, 14.86\pct\ pooled targeted EER and
+21.41\pct\ screened GAR at the stricter pre-intake bootstrap point.
+A direction learned on the new training images increases selection GAR to
+30.99\pct\ at $\alpha=0.2$. This checkpoint is a historical control only.
+Its prior forger exclusions did not cover the new Chinese cohort.
 
-\section{Decisions on Unseen Writers}
-The rates in Table~\ref{tab:decisions} use the frozen CPU thresholds. Each retained query
-counts once per draw. We resample target writers with replacement 300 times,
-keeping all their trials together. Brackets give the 2.5th and 97.5th
-percentiles of the resulting acceptance rates.
+For a paired sensitivity check on this baseline, we used the first triple
+and first four available queries per class from each validation writer.
+Baseline mask EER was 17.14\pct. Keeping masked darkness scaled by its
+95th percentile gave 15.48\pct, but selection GAR fell from 16.37 to
+15.40\pct. At heights 128 and 224, EER was 18.10 and 16.19\pct.
+Alternating $\pm3^\circ$ rotation with scale 0.95 gave 18.81\pct\ EER.
+Alternating dilation and erosion gave 17.38\pct. These are input perturbations
+of an existing encoder. They do not measure the effect of retraining on gray
+ink or removing augmentation.
 
-\begin{table}[!t]
-\caption{Decisions in percent after reference screening. An uncertain
-answer counts as neither an acceptance nor a rejection.}
-\label{tab:decisions}
-\centering
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabular}{@{}llrrrr@{}}
+
+\subsection{Final model selection}
+With joint fine-tuning, validation GAR at the selection point was
+18.07, 26.04, 15.81, 23.06 and 23.80\pct\ at height 160.
+At height 224 it was 27.00, 23.96, 30.28, 31.99 and 29.32\pct.
+Training loss fell from 2.76 to 0.59 in the latter run. Although pooled
+EER fell to 11.34\pct, the low-FAR tail deteriorated after epoch four.
+Correction improved epoch four to 36.17\pct\ GAR.
+
+We then cached normalized full-resolution ImageNet features of all eligible
+development samples. With this frozen encoder we trained a bias-free
+projection on clean masks, testing 1, 3, 5, 7 and 10 epochs of 240 batches.
+At step size 0.0005 we compared ranking, Circle and episodic training
+with four writers, plus episodic training with eight. A smaller episodic step
+of 0.00015 with four writers gave the highest mean GAR after three epochs
+(40.04, 38.33 and 33.73\pct, mean 37.37\pct). Seven epochs gave 36.86\pct.
+The best ranking mean was 36.42\pct. Differences this small do not
+establish superiority. We retained the three-epoch configuration, seed 0,
+for the final CPU bundle. A zero bias preserves the direction when input
+normalization is absorbed by final unit normalization. No augmentations or
+backbone updates enter this final fit. All hyperparameter searches reused
+validation writers, making their peak estimates optimistic.
+
+The frozen rule uses $\alpha=0.0$, lower boundary 0.173279 and upper
+boundary 0.410399. Validation selection GAR was 40.04\pct. After reference
+screening, the stricter bootstrap rule accepted 35.82\pct\ of genuine and
+0.58\pct\ of targeted validation attempts.
+
+\section{Results on reserved writers}
+\begin{table*}[t]
+\caption{Percentages on reserved writers. EER and targeted ROC AUC use every
+draw. Decisions use frozen thresholds after reference screening, before photo
+intake. Last two columns refer to genuine queries. Arabic attacks have unknown skill.}
+\tabstyle
+\begin{tabular}{lrrrrrrr}
 \hline
-Set & Query & Trials & Same [95\pct\ CI] & Unsure & Diff.\\ \hline
-Test & Genuine & 19,223 & 37.73 [33.23, 43.49] & 60.92 & 1.36\\
- & Skilled & 26,830 & 0.57 [0.19, 1.08] & 37.88 & 61.55\\
- & Random & 26,830 & 0.02 [0.00, 0.05] & 8.14 & 91.84\\ \hline
-SOHI & Genuine & 15,176 & 27.75 [24.45, 31.61] & 70.08 & 2.17\\
- & Skilled & 19,108 & 0.52 [0.17, 0.98] & 55.64 & 43.84\\
- & Random & 19,108 & 0.00 [0.00, 0.00] & 4.05 & 95.95\\ \hline
+Set & Target EER & Random EER & AUC & GAR & Target FAR & Unsure & Rejected\\\hline
+Bengali & 6.80 & 3.63 & 98.37 & 34.35 & 0.22 & 64.85 & 0.80\\
+Hindi & 9.82 & 3.75 & 96.65 & 28.55 & 0.19 & 69.84 & 1.61\\
+CEDAR & 11.82 & 1.60 & 95.39 & 22.08 & 0.08 & 75.68 & 2.24\\
+Dutch & 16.26 & 0.89 & 92.40 & 40.86 & 1.12 & 59.04 & 0.10\\
+UTSig & 19.38 & 3.85 & 88.57 & 22.88 & 0.74 & 73.73 & 3.39\\
+Internal & 12.87 & 3.45 & 94.52 & 28.71 & 0.40 & 69.46 & 1.84\\
+SOHI & 14.74 & 3.05 & 92.61 & 34.17 & 0.58 & 64.04 & 1.79\\
+Arabic & 8.93 & 4.64 & 96.63 & 26.83 & 0.00 & 69.55 & 3.63\\
+Chinese & 30.84 & 8.08 & 74.69 & 34.97 & 5.92 & 63.19 & 1.83\\
+\hline
+\end{tabular}
+\end{table*}
+\begin{figure*}[t]
+\centering\includegraphics[width=.93\textwidth]{verification.pdf}
+\caption{Targeted attacks on all draws. The ROC uses a logarithmic horizontal
+axis. DET uses normal quantiles on both axes. Zero probabilities fall outside
+the displayed range. The dotted line marks the selection target.}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Writer bootstrap intervals for screened acceptance and descriptive
+all-draw TAR at empirical FAR ceilings (percent).}
+\tabstyle\scriptsize
+\begin{tabular}{lrrrrr}
+\hline
+Set & GAR interval & FAR interval & 0.1 & 0.5 & 1.0\\\hline
+Internal & 24.64--33.04 & 0.17--0.72 & 15.06 & 30.69 & 41.36\\
+SOHI & 30.18--38.32 & 0.21--1.04 & 8.03 & 31.55 & 40.37\\
+Arabic & 16.47--37.55 & 0.00--0.00 & 58.94 & 68.31 & 72.85\\
+Chinese & 24.09--43.50 & 3.31--8.58 & 3.15 & 6.16 & 10.79\\
+\hline
 \end{tabular}
 \end{table}
+EER averages false acceptance and non-acceptance at their closest crossing.
+Binary FRR is $100-\mathrm{GAR}$ in percent and includes deferrals.
+AUC uses trapezoidal integration with ties grouped. Test ROC sweeps describe
+ranking only. They never change the deployed cutoffs. Ten draws reuse the
+same attacks, so the smallest FAR values are particularly unstable.
 
-Reference screening retained 938 of 960 test draws and 1,198 of 1,230
-external draws. The model accepted 153 targeted attempts on the test set
-and 99 on SOHI. No random SOHI attempt was accepted, so the empirical
-bootstrap interval collapses to zero. This cannot rule out future errors.
+\begin{table}[t]
+\caption{End-to-end counts. Ref. gives agreement passes over draws. Photo
+counts triples passing image intake alone. Q counts genuine query intake
+failures after enrollment. Last columns show accepts over all attempts.}
+\tabstyle\scriptsize
+\begin{tabular}{lrrrrr}
+\hline
+Set & Ref. & Photo & Q & Genuine & Targeted\\\hline
+Internal & 896/960 & 577 & 262 & 3002/19630 & 27/27180\\
+SOHI & 1158/1230 & 1077 & 370 & 4195/15560 & 72/19600\\
+Arabic & 84/100 & 35 & 89 & 127/2070 & 0/2500\\
+Chinese & 94/100 & 14 & 24 & 152/2030 & 12/3660\\
+\hline
+\end{tabular}
+\end{table}
+The application also requests a retake if the query exceeds the calibrated
+copy limit against any reference. End-to-end estimates start from retained
+scans, after the data exclusions described above. They simulate decoded
+images through intake, enrollment and verification, excluding network and
+file-format errors. A failed triple blocks all associated attempts.
+The encoder contains 11.31 million parameters and occupies 43.2 MiB on disk.
+Median single-image encoding took 10.97 ms on four CPU threads (105 warm
+validation inputs). This excludes decoding and network overhead.
 
-\subsection{Interpretation}
-Three references improved skilled EER in every
-collection. The comparison changes both the number of references and the
-score adjustment, so it cannot isolate their individual effects. The gap
-between random and skilled EER was widest on UTSig. Its 23 writers
-accounted for 107 of the 153 accepted targeted attempts. Aggregate rates
-therefore conceal substantial variation between collections.
+\section{Error analysis and limitations}
+On final validation embeddings, selection GAR was 19.09\pct\ for one
+reference, 23.47 for the mean, 23.82 for the maximum, 24.31 for the
+median, 34.41 for the centroid and 37.19 for adaptive weighting.
+The agreement adjustment alone reached 40.04. The additional learned
+direction did not help. The gain over the original baseline on validation
+did not translate to consistent gains on reserved populations.
 
-\subsection{Practical Cost}
-On SOHI, genuine acceptance fell by 9.98 percentage
-points relative to the pooled test. Most of the difference went to the
-uncertain outcome. The system would frequently request another signing
-even from a genuine writer. Reporting accuracy only on decisive responses
-would hide this burden.
+UTSig contributed 62 of 100 internal false accepts. One Chinese target
+accounted for 52 of 204 false accepts. Dutch and Chinese targeted FAR
+exceeded the intended ceiling. Ten Arabic targets and zero observed
+acceptances cannot establish a near-zero population FAR. The collapsed
+bootstrap interval is a consequence of the sample, not proof of safety.
+The prior internal EER of 11.95\pct\ was lower than the current 12.87\pct.
+SOHI improved numerically from 15.68 to 14.74\pct. Changes in deduplication,
+forger exclusions and random draws preclude a causal interpretation.
 
-\section{Limitations}
-The evaluation uses digitized signatures. The application separately checks
-for clipping, page outlines, blur, scale and contrast. We use validation
-measurements and sweeps of blur, scale and low light on 30 validation
-writers to set these checks. Reported
-verification rates exclude this photo intake stage. They cannot establish
-performance on unconstrained phone photographs or detect replay of an
-authentic signature.
-
-The benchmark partitions have previously been evaluated. We kept them
-fixed for comparability. They are separate from training and calibration for
-this model. Target writer IDs are disjoint within each collection, but
-identities across collections cannot be verified. Some forgers are anonymous and UTSig includes a shared forger.
-Intervals quantify target-writer sampling uncertainty for one training seed.
-They omit uncertainty from retraining, forger overlap and changes of device.
+The edge check flagged 1,618 internal, 119 Assamese, 76 Arabic and 437
+Chinese images. Of 487 Arabic images, another 91 failed size checks.
+Reference intake alone blocked 1,341 of 2,070 genuine Arabic attempts.
+Cropped benchmark scans often violate the phone framing instructions.
+This mismatch makes a separate capture study important. The Arabic
+reserve was visually inspected for data quality, including border failures.
+It is outcome-blind but not a completely unseen acquisition environment.
+Neither the score nor the duplicate gate establishes liveness.
 
 \section{Conclusion}
-Three examples improved separation over a single reference on both
-evaluation sets. At the selected thresholds the main obstacle to routine
-use is the proportion of genuine attempts left unresolved. A prospective
-study should measure repeat signings, camera variation and deliberate
-imitation on a new population before considering deployment.
+A learned projection with three-reference scoring improved the validation
+operating point. The system missed the internal and external EER objectives
+and the 80\pct\ genuine acceptance goal. Deferrals remain frequent, and
+the Chinese cohort shows that calibration does not reliably transfer.
+Prospective evaluation needs new writers, documented imitation practice
+and independent capture sessions. All cohorts in this paper are now
+historical for further development.
 
-\newpage
-\begin{thebibliography}{9}
-\bibitem{hafemann} L. G. Hafemann, R. Sabourin and L. S. Oliveira.
-Learning features for offline handwritten signature verification using deep
-convolutional neural networks. Pattern Recognition, 2017.
-\bibitem{he} K. He, X. Zhang, S. Ren and J. Sun. Deep residual learning for
-image recognition. CVPR, 2016.
-\bibitem{sohn} K. Sohn. Improved deep metric learning with multi-class
-N-pair loss objective. NeurIPS, 2016.
-\bibitem{cedar} M. K. Kalera, S. Srihari and A. Xu. Offline signature
-verification and identification using distance statistics. IJPRAI, 2004.
-\bibitem{pal} S. Pal, A. Alaei, U. Pal and M. Blumenstein. Performance of
-an off-line signature verification method based on texture features on a
-large Indic-script signature dataset. DAS, 2016.
-\bibitem{liwicki} M. Liwicki et al. Signature verification competition for
-online and offline skilled forgeries (SigComp2011). ICDAR, 2011.
-\bibitem{soleimani} A. Soleimani, K. Fouladi and B. N. Araabi. UTSig:
-A Persian offline signature dataset. IET Biometrics, 2016.
-\bibitem{bayan} S. K. Bayan, S. W. Rahman, D. Kalita and S. P. Medhi.
-SOHI. Mendeley Data, v1, 2026. DOI 10.17632/mvdb8by7yv.1. CC BY 4.0.
+\begin{thebibliography}{99}
+\bibitem{dey} S. Dey et al. SigNet: Convolutional Siamese network for writer independent offline signature verification. arXiv:1707.02131, 2017.
+\bibitem{haf} L. G. Hafemann, R. Sabourin and L. S. Oliveira. Learning features for offline handwritten signature verification using deep convolutional neural networks. Pattern Recognition, 2017.
+\bibitem{meta} L. G. Hafemann, R. Sabourin and L. S. Oliveira. Meta-learning for fast classifier adaptation to new users of signature verification systems. arXiv:1910.08060, 2019.
+\bibitem{sohn} K. Sohn. Improved deep metric learning with multi-class N-pair loss objective. NeurIPS, 2016.
+\bibitem{proto} K. G. de Moura, R. Sabourin and R. M. O. Cruz. A prototypical signature approach for writer-independent offline signature verification. Preprint, arXiv:2606.18528, 2026.
+\bibitem{trans} H. Li et al. TransOSV: Offline signature verification with transformers. Pattern Recognition, PII S0031320323005800.
+\bibitem{dino} M. Oquab et al. DINOv2: Learning robust visual features without supervision. arXiv:2304.07193, 2023.
+\bibitem{guard} SignatureGuard: Hybrid CNN--transformer model for signature verification and identification across Arabic and English datasets. Scientific Reports, 2026. DOI 10.1038/s41598-026-62860-1.
+\bibitem{reality} K. Musgrave, S. Belongie and S.-N. Lim. A metric learning reality check. ECCV, 2020.
+\bibitem{pal} S. Pal et al. Performance of an off-line signature verification method based on texture features on a large Indic-script signature dataset. DAS, 2016.
+\bibitem{cedar} M. K. Kalera, S. Srihari and A. Xu. Offline signature verification and identification using distance statistics. IJPRAI, 2004.
+\bibitem{comp} M. Liwicki et al. Signature verification competition for online and offline skilled forgeries (SigComp2011). ICDAR, 2011. DOI 10.1109/ICDAR.2011.294.
+\bibitem{utsig} A. Soleimani, K. Fouladi and B. N. Araabi. UTSig: A Persian offline signature dataset. IET Biometrics, 2016. DOI 10.1049/iet-bmt.2015.0058.
+\bibitem{sohi} S. K. Bayan, S. W. Rahman, D. Kalita and S. P. Medhi. SOHI. Mendeley Data, v1, 2026, CC BY 4.0. DOI 10.17632/mvdb8by7yv.1.
+\bibitem{arabic} A. Emad eldeen. Arabic Signature Data. Kaggle, v1, 2023. \url{https://www.kaggle.com/datasets/ahmedemadeldeen/arabic-signature-data}.
+\bibitem{access} GPDS, ULPGC, \url{https://gpds.ulpgc.es/downloadnew/download.htm}. BiDA Lab, UAM, \url{https://bidalab.eps.uam.es/listdatabases?id=MCYT_SignatureOff_75}.
+\bibitem{khatt} KHATT: Handwritten Arabic Text. LDC2015T23, Linguistic Data Consortium, 2015.
+\bibitem{weights} TorchVision. ResNet-18 ImageNet-1K V1. \url{https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html}.
+\bibitem{resnet} K. He et al. Deep residual learning for image recognition. CVPR, 2016.
+\bibitem{sup} P. Khosla et al. Supervised contrastive learning. NeurIPS, 2020.
+\bibitem{multi} X. Wang et al. Multi-similarity loss with general pair weighting for deep metric learning. CVPR, 2019.
+\bibitem{circle} Y. Sun et al. Circle loss: A unified perspective of pair similarity optimization. CVPR, 2020.
+\bibitem{arc} J. Deng et al. ArcFace: Additive angular margin loss for deep face recognition. CVPR, 2019.
 \end{thebibliography}
 \end{document}
